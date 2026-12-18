@@ -164,7 +164,22 @@ test("session: kept across a quick restart, new after a long gap", () => {
   const fresh = M.resumeSession({ workStartMs: NOW - 30 * 60000, focusUntilMs: NOW - 1, snoozeUntilMs: NOW + 5, lastSeenMs: NOW - 6 * 60000 }, NOW, brk)
   eq(fresh.workStartMs, NOW); eq(fresh.focusUntilMs, 0); eq(fresh.snoozeUntilMs, 0)
   eq(M.resumeSession(M.defaultState().session, NOW, brk).workStartMs, NOW)
-  eq(M.normalizeState({ session: { workStartMs: "x", lastSeenMs: 5 } }).session, { workStartMs: 0, focusUntilMs: 0, snoozeUntilMs: 0, lastSeenMs: 5 })
+  eq(M.normalizeState({ session: { workStartMs: "x", lastSeenMs: 5 } }).session, { workStartMs: 0, focusUntilMs: 0, snoozeUntilMs: 0, restSinceMs: 0, lastSeenMs: 5 })
+  eq(M.resumeSession({ workStartMs: NOW - 1000, restSinceMs: NOW - 900, lastSeenMs: NOW - 6 * 60000 }, NOW, brk).restSinceMs, 0)
+})
+
+test("video: browsers and video players count, music players do not", () => {
+  const s = M.normalizeSettings({})
+  assert(M.isVideoApp("Chrome", "google-chrome", s))
+  assert(M.isVideoApp("Brave", "brave-browser", s))
+  assert(M.isVideoApp("Mozilla Firefox", "firefox", s))
+  assert(M.isVideoApp("mpv", "mpv", s))
+  assert(!M.isVideoApp("Spotify", "spotify", s))
+  assert(!M.isVideoApp("", "", s))
+  const own = M.normalizeSettings({ videoApps: ["Rhythmbox"], audioApps: ["brave", 7] })
+  eq(own.videoApps, ["rhythmbox"]); eq(own.audioApps, ["brave"])
+  assert(M.isVideoApp("Rhythmbox", "org.gnome.Rhythmbox3", own))
+  assert(!M.isVideoApp("Brave", "brave-browser", own))
 })
 
 if (failures) { console.log(failures + " failed"); process.exit(1) }

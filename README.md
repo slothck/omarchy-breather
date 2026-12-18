@@ -14,6 +14,11 @@ keyboard and never covers the screen: **Done**, **In 10 min** or **Skip**.
 
 - Work time counts only while you use the computer. Being away for 5 minutes
   counts as a break you took on your own, and the clock starts again.
+- Watching a video is screen time too. While a browser or video player is
+  playing, sitting still is not a break; music is left out, so an album with
+  your eyes closed still is one. A due card offers **Pause the video**.
+- **Taking a break** stops the clock by hand, for a meditation video or
+  anything else the screen plays, until you are back at the keyboard.
 - A due card waits for a pause in your typing (or 5 minutes at most), and
   stays hidden under fullscreen windows and on the lock screen.
 - **Focus for an hour** holds breaks back; a due break comes at the next lull
@@ -72,7 +77,9 @@ with its own equipment), and the time between breaks. Everything else lives in
     { "type": "loop", "label": "red", "kg": 10 },
     { "type": "mini", "label": "green mini", "kg": 12 }
   ],
-  "links": { "band_face_pull": "~/Documents/band-guide.pdf" }
+  "links": { "band_face_pull": "~/Documents/band-guide.pdf" },
+  "videoApps": [],
+  "audioApps": []
 }
 ```
 
@@ -85,6 +92,9 @@ with its own equipment), and the time between breaks. Everything else lives in
 - `links`: your own instructions for an exercise (a web address or a file),
   shown as **My instructions** on its card. Exercise ids are in
   `exercises.json`.
+- `videoApps`, `audioApps`: player names to add to what counts as watching a
+  video, or to leave out of it (`"audioApps": ["firefox"]` if your browser
+  mostly plays music). Browsers and video players count by default.
 
 The log of breaks is in `~/.local/state/breather/state.json` and never leaves
 the machine.
@@ -95,6 +105,7 @@ the machine.
 omarchy-shell breather breakNow
 omarchy-shell breather focus 60
 omarchy-shell breather endFocus
+omarchy-shell breather rest       # taking a break; endRest to come back
 omarchy-shell breather done      # or snooze, skip, while a card is open
 omarchy-shell breather status
 ```

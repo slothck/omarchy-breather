@@ -76,6 +76,7 @@ BarWidget {
 
   readonly property string glyph: {
     if (!hasService) return "󰝦"
+    if (service.resting) return "󰅶"
     if (service.focusActive) return "󰒲"
     if (service.due || service.cardOpen) return "󰳑"
     var p = service.progress
@@ -86,6 +87,7 @@ BarWidget {
   readonly property string statusText: {
     if (!service) return strings.t("status.noService")
     if (!service.ready) return strings.t("status.starting")
+    if (service.resting) return strings.t("status.resting").arg(Commons.I18n.formatNumber(service.restMinutes))
     if (service.focusActive) return strings.t("status.focus").arg(Commons.I18n.formatNumber(service.minutesLeft))
     if (service.due || service.cardOpen) return strings.t("status.due")
     if (service.snoozed) return strings.t("status.snoozed").arg(Commons.I18n.formatNumber(service.minutesLeft))

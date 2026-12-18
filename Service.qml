@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Quickshell.Services.Mpris
 import qs.Commons
 import "BreatherModel.js" as Model
 
@@ -13,6 +14,11 @@ import "BreatherModel.js" as Model
 // being away for naturalBreakMinutes (5 by default) counts as a break you
 // took on your own and starts the clock again. A due break waits for a
 // natural pause in your typing (or 5 minutes at most) before the card shows.
+//
+// Watching a video is screen time too: while a browser or video player is
+// playing, not touching the keyboard is not a break. Music does not count, so
+// an album with your eyes closed still is one. "Taking a break" stops the
+// clock by hand, for a meditation video or anything else the screen plays.
 Item {
   id: root
 
@@ -29,6 +35,9 @@ Item {
   readonly property int awayTimeoutSeconds: 60
   readonly property int pauseTimeoutSeconds: 10
   readonly property int forceShowAfterMs: 5 * 60000
+  // A manual break shorter than this is not counted, and input during it
+  // (starting the meditation video) does not end it.
+  readonly property int restSettleMs: 2 * 60000
 
   property var settings: Model.defaultSettings()
   property var store: Model.defaultState()
@@ -49,7 +58,9 @@ Item {
   readonly property bool snoozed: session.snoozeUntilMs > nowMs
   readonly property real elapsedSeconds: session.workStartMs > 0 ? Math.max(0, (nowMs - session.workStartMs) / 1000) : 0
   readonly property real progress: Math.min(1, elapsedSeconds / Math.max(1, workSeconds))
-  readonly property bool due: ready && !focusActive && !snoozed && elapsedSeconds >= workSeconds
+  readonly property bool resting: session.restSinceMs > 0
+  readonly property bool due: ready && !resting && !focusActive && !snoozed && elapsedSeconds >= workSeconds
+  readonly property int restMinutes: resting ? Math.max(0, Math.floor((nowMs - session.restSinceMs) / 60000)) : 0
   readonly property real minutesLeft: {
     if (focusActive) return Math.ceil((session.focusUntilMs - nowMs) / 60000)
     if (snoozed) return Math.ceil((session.snoozeUntilMs - nowMs) / 60000)
@@ -57,6 +68,24 @@ Item {
   }
   readonly property var stats: Model.stats(store, nowMs)
   readonly property var profile: Model.activeProfile(settings)
+
+  // Players playing a video right now (browsers and video players).
+  readonly property var videoPlayers: {
+    var list = Mpris.players ? Mpris.players.values : []
+    var out = []
+    for (var i = 0; i < list.length; i++) {
+      var player = list[i]
+      if (player && player.isPlaying && Model.isVideoApp(player.identity, player.desktopEntry, settings)) out.push(player)
+    }
+    return out
+  }
+  readonly property bool videoPlaying: videoPlayers.length > 0
+
+  onVideoPlayingChanged: {
+    // Away time starts when the video stops, not when the keyboard did.
+    if (!awayMonitor.isIdle) return
+    awayStartMs = videoPlaying ? 0 : Date.now()
+  }
 
   readonly property var currentExercise: exerciseById(currentId)
   readonly property var currentBand: currentExercise ? Model.resolveBand(currentExercise, settings, store) : null
@@ -192,7 +221,8 @@ Item {
       var now = Date.now()
       root.nowMs = now
       if (isIdle) {
-        root.awayStartMs = now - root.awayTimeoutSeconds * 1000
+        // Watching a video without touching anything is still screen time.
+        root.awayStartMs = root.videoPlaying ? 0 : now - root.awayTimeoutSeconds * 1000
       } else if (root.awayStartMs > 0) {
         var away = now - root.awayStartMs
         root.awayStartMs = 0
@@ -207,8 +237,12 @@ Item {
     id: pauseMonitor
     enabled: root.ready
     timeout: root.pauseTimeoutSeconds
-    respectInhibitors: true
-    onIsIdleChanged: if (isIdle) root.maybeOpenCard()
+    // A playing video holds an inhibitor; the lull we want is in the typing.
+    respectInhibitors: false
+    onIsIdleChanged: {
+      if (isIdle) root.maybeOpenCard()
+      else root.endRestOnReturn()
+    }
   }
 
   function maybeOpenCard() {
@@ -237,7 +271,7 @@ Item {
     closeCard()
     currentId = ""
     currentCategory = ""
-    updateSession({ workStartMs: now, snoozeUntilMs: 0 })
+    updateSession({ workStartMs: now, snoozeUntilMs: 0, restSinceMs: 0 })
   }
 
   function naturalBreak(now) {
@@ -300,14 +334,39 @@ Item {
   function breakNow() {
     var now = Date.now()
     nowMs = now
-    updateSession({ workStartMs: Math.min(session.workStartMs || now, now - workSeconds * 1000), snoozeUntilMs: 0, focusUntilMs: 0 })
+    updateSession({ workStartMs: Math.min(session.workStartMs || now, now - workSeconds * 1000), snoozeUntilMs: 0, focusUntilMs: 0, restSinceMs: 0 })
     dueSinceMs = now
     openCard()
   }
 
+  // A break you take on your own: the clock stops until you are back at the
+  // keyboard, and a break of 2 minutes or more starts it again from zero.
+  function startRest() {
+    closeCard()
+    updateSession({ restSinceMs: Date.now(), focusUntilMs: 0 })
+  }
+
+  function endRest() {
+    if (!resting) return
+    var now = Date.now()
+    nowMs = now
+    if (now - session.restSinceMs >= restSettleMs) naturalBreak(now)
+    else updateSession({ restSinceMs: 0 })
+  }
+
+  function endRestOnReturn() {
+    if (resting && Date.now() - session.restSinceMs >= restSettleMs) endRest()
+  }
+
+  function pauseVideo() {
+    var players = videoPlayers.slice()
+    for (var i = 0; i < players.length; i++)
+      if (players[i].canPause) players[i].pause()
+  }
+
   function startFocus(minutes) {
     closeCard()
-    updateSession({ focusUntilMs: Date.now() + Math.max(1, minutes) * 60000 })
+    updateSession({ focusUntilMs: Date.now() + Math.max(1, minutes) * 60000, restSinceMs: 0 })
   }
 
   function endFocus() {
@@ -369,6 +428,8 @@ Item {
     function breakNow(): void { root.breakNow() }
     function focus(minutes: int): void { root.startFocus(minutes) }
     function endFocus(): void { root.endFocus() }
+    function rest(): void { root.startRest() }
+    function endRest(): void { root.endRest() }
     function done(): void { if (root.cardOpen) root.done() }
     function snooze(): void { if (root.cardOpen) root.snooze() }
     function skip(): void { if (root.cardOpen) root.skip() }
@@ -381,6 +442,8 @@ Item {
         cardOpen: root.cardOpen,
         focus: root.focusActive,
         snoozed: root.snoozed,
+        resting: root.resting,
+        videoPlaying: root.videoPlaying,
         exercise: root.currentId,
         today: root.stats
       })

@@ -52,8 +52,20 @@ function defaultSettings() {
     profile: "home",
     profiles: defaultProfiles(),
     bands: [],
-    links: {}
+    links: {},
+    videoApps: [],
+    audioApps: []
   }
+}
+
+function normalizeAppList(raw) {
+  var out = []
+  if (!Array.isArray(raw)) return out
+  for (var i = 0; i < raw.length && out.length < 20; i++) {
+    var name = cleanString(raw[i], 40).toLowerCase().trim()
+    if (name !== "" && out.indexOf(name) === -1) out.push(name)
+  }
+  return out
 }
 
 function normalizeProfile(raw, fallback) {
@@ -83,7 +95,9 @@ function normalizeSettings(raw) {
     profile: s.profile === "office" ? "office" : "home",
     profiles: {},
     bands: [],
-    links: {}
+    links: {},
+    videoApps: normalizeAppList(s.videoApps),
+    audioApps: normalizeAppList(s.audioApps)
   }
   var rawProfiles = isObject(s.profiles) ? s.profiles : {}
   out.profiles.home = normalizeProfile(rawProfiles.home, d.profiles.home)
@@ -115,8 +129,31 @@ function normalizeSettings(raw) {
   return out
 }
 
+// Players whose playback means you are watching the screen: browsers (YouTube
+// and the like) and video players. Music players are left out on purpose:
+// an album with your eyes closed is a break, a video is still screen time.
+var VIDEO_APP_PATTERN = /(chrom|brave|firefox|librewolf|zen|vivaldi|opera|edge|epiphany|qutebrowser|floorp|waterfox|mpv|vlc|celluloid|totem|showtime|haruna|smplayer|kodi|jellyfin|plex|freetube|stremio|clapper|mplayer)/
+
+function isVideoApp(identity, desktopEntry, settings) {
+  var names = []
+  var raw = [desktopEntry, identity]
+  for (var i = 0; i < raw.length; i++) {
+    var n = String(raw[i] || "").toLowerCase()
+    if (n !== "") names.push(n)
+  }
+  if (names.length === 0) return false
+  var audio = settings && Array.isArray(settings.audioApps) ? settings.audioApps : []
+  var video = settings && Array.isArray(settings.videoApps) ? settings.videoApps : []
+  for (var a = 0; a < audio.length; a++)
+    for (var j = 0; j < names.length; j++) if (names[j].indexOf(audio[a]) !== -1) return false
+  for (var v = 0; v < video.length; v++)
+    for (var k = 0; k < names.length; k++) if (names[k].indexOf(video[v]) !== -1) return true
+  for (var m = 0; m < names.length; m++) if (VIDEO_APP_PATTERN.test(names[m])) return true
+  return false
+}
+
 function defaultSession() {
-  return { workStartMs: 0, focusUntilMs: 0, snoozeUntilMs: 0, lastSeenMs: 0 }
+  return { workStartMs: 0, focusUntilMs: 0, snoozeUntilMs: 0, restSinceMs: 0, lastSeenMs: 0 }
 }
 
 function defaultState() {
@@ -128,7 +165,7 @@ function normalizeState(raw) {
   var out = defaultState()
   out.breakCount = Math.round(clampNumber(s.breakCount, 0, 1e9, 0))
   if (isObject(s.session)) {
-    var keys = ["workStartMs", "focusUntilMs", "snoozeUntilMs", "lastSeenMs"]
+    var keys = ["workStartMs", "focusUntilMs", "snoozeUntilMs", "restSinceMs", "lastSeenMs"]
     for (var si = 0; si < keys.length; si++)
       out.session[keys[si]] = clampNumber(s.session[keys[si]], 0, 1e14, 0)
   }
@@ -356,6 +393,7 @@ function resumeSession(session, now, naturalBreakMs) {
   if (!(next.workStartMs > 0) || next.workStartMs > now || gone >= naturalBreakMs) {
     next.workStartMs = now
     next.snoozeUntilMs = 0
+    next.restSinceMs = 0
   }
   if (next.focusUntilMs <= now) next.focusUntilMs = 0
   next.lastSeenMs = now
@@ -435,7 +473,7 @@ if (typeof module !== "undefined") {
     defaultState: defaultState, normalizeState: normalizeState,
     activeProfile: activeProfile, isEligible: isEligible, chooseCategory: chooseCategory,
     pickExercise: pickExercise, resolveBand: resolveBand, repsFor: repsFor,
-    makeHarder: makeHarder, resumeSession: resumeSession, record: record, disable: disable, stats: stats,
+    makeHarder: makeHarder, resumeSession: resumeSession, isVideoApp: isVideoApp, record: record, disable: disable, stats: stats,
     localized: localized, localizedList: localizedList, resolveLink: resolveLink
   }
 }

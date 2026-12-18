@@ -182,6 +182,12 @@ Item {
         }
       }
       Chip {
+        text: strings.t("card.pauseVideo")
+        iconText: "󰏤"
+        visible: host.hasService && content.service.videoPlaying
+        onClicked: if (content.service) content.service.pauseVideo()
+      }
+      Chip {
         text: strings.t("card.myGuide")
         iconText: "󰈙"
         visible: host.hasService && content.service.currentLink !== ""
@@ -218,6 +224,14 @@ Item {
     Label {
       width: parent.width
       text: host.statusText
+    }
+
+    Label {
+      width: parent.width
+      visible: host.hasService && (content.service.resting || content.service.videoPlaying)
+      text: !visible ? "" : content.service.resting ? strings.t("status.restHint") : strings.t("status.video")
+      color: Qt.darker(Commons.Color.popups.text, 1.35)
+      font.pixelSize: Style.font.caption
     }
 
     Label {
@@ -266,6 +280,22 @@ Item {
           if (!content.service) return
           if (content.service.focusActive) content.service.endFocus()
           else content.service.startFocus(60)
+        }
+      }
+      Button {
+        text: host.hasService && content.service.resting ? strings.t("action.endRest") : strings.t("action.rest")
+        iconText: "󰅶"
+        bordered: true
+        selected: host.hasService && content.service.resting
+        foreground: Commons.Color.popups.text
+        onClicked: {
+          if (!content.service) return
+          if (content.service.resting) content.service.endRest()
+          else {
+            content.service.startRest()
+            host.popupOpen = false
+            host.statusRequested = false
+          }
         }
       }
     }

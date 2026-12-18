@@ -55,6 +55,9 @@ ShellRoot {
     property var profile: Model.activeProfile(settings)
     property var stats: ({ todayDone: 3, todayNatural: 2, weekDone: 14, weekNatural: 6 })
     property bool focusActive: false
+    property bool resting: false
+    property int restMinutes: 0
+    property bool videoPlaying: "$view" === "break"
     property bool due: false
     property bool cardOpen: "$view" === "break"
     property real nowMs: Date.now()
