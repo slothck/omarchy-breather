@@ -2,7 +2,8 @@
 # Render Breather's card offscreen with stand-in data and save it as an image,
 # without touching the running shell or putting a window on screen. It reads
 # your Breather settings; set XDG_CONFIG_HOME to use others, and
-# OMARCHY_LANGUAGE_FILE to a file holding a language code to pick a language.
+# OMARCHY_LANGUAGE_FILE to a file holding a language code to pick a language,
+# and BREATHER_WATER_DUE=1 to show the reminder to drink.
 #
 #   tests/preview-card.sh break band_lateral_raise out.png [note]
 #   tests/preview-card.sh status - out.png
@@ -53,7 +54,11 @@ ShellRoot {
     property var currentEvidence: currentExercise && currentExercise.evidence ? library.evidence[currentExercise.evidence] : null
     property string currentLink: currentExercise && settings.links[currentExercise.id] ? "file:///x" : ""
     property var profile: Model.activeProfile(settings)
-    property var stats: ({ todayDone: 3, todayNatural: 2, weekDone: 14, weekNatural: 6 })
+    property var stats: ({ todayDone: 3, todayNatural: 2, todayWater: 4, weekDone: 14, weekNatural: 6 })
+    property bool waterEnabled: settings.water.enabled
+    property bool waterDue: "${BREATHER_WATER_DUE:-}" === "1"
+    property int minutesWithoutWater: 170
+    function addWater(delta) {}
     property bool focusActive: false
     property bool resting: false
     property int restMinutes: 0

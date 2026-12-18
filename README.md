@@ -26,6 +26,10 @@ keyboard and never covers the screen: **Done**, **In 10 min** or **Skip**.
 - Every second break is a change of position (sit, stand, walk). The others
   follow a daily plan: neck and shoulders, short vigorous "exercise snacks",
   then mobility and calm.
+- Water rides along with the breaks rather than adding reminders of its own:
+  a change-of-position break suggests refilling your glass, **Glass of water**
+  counts one, and after 2½ hours without a glass the next break card says so.
+  The status card shows today's glasses, with no goal unless you set one.
 - **Too easy** moves you to your next band, then adds repetitions.
   **Not for me** drops an exercise for good. **Another** swaps it.
 
@@ -79,7 +83,8 @@ with its own equipment), and the time between breaks. Everything else lives in
   ],
   "links": { "band_face_pull": "~/Documents/band-guide.pdf" },
   "videoApps": [],
-  "audioApps": []
+  "audioApps": [],
+  "water": { "enabled": true, "glassMl": 250, "goalGlasses": 0, "nudgeMinutes": 150 }
 }
 ```
 
@@ -95,6 +100,11 @@ with its own equipment), and the time between breaks. Everything else lives in
 - `videoApps`, `audioApps`: player names to add to what counts as watching a
   video, or to leave out of it (`"audioApps": ["firefox"]` if your browser
   mostly plays music). Browsers and video players count by default.
+- `water`: `glassMl` is your glass or bottle, for the litres shown;
+  `goalGlasses` 0 means no goal; `nudgeMinutes` is how long without a glass
+  before a break card mentions it; `enabled: false` hides it all. There is no
+  "8 glasses" rule in the research: for healthy adults EFSA puts total water at
+  about 2.0 l a day for women and 2.5 l for men, a fifth of it from food.
 
 The log of breaks is in `~/.local/state/breather/state.json` and never leaves
 the machine.
@@ -106,6 +116,7 @@ omarchy-shell breather breakNow
 omarchy-shell breather focus 60
 omarchy-shell breather endFocus
 omarchy-shell breather rest       # taking a break; endRest to come back
+omarchy-shell breather water      # one glass of water
 omarchy-shell breather done      # or snooze, skip, while a card is open
 omarchy-shell breather status
 ```

@@ -67,6 +67,9 @@ Item {
     return Math.max(0, Math.ceil((workSeconds - elapsedSeconds) / 60))
   }
   readonly property var stats: Model.stats(store, nowMs)
+  readonly property bool waterEnabled: settings.water.enabled
+  readonly property int minutesWithoutWater: Model.minutesWithoutWater(store, settings, nowMs)
+  readonly property bool waterDue: Model.waterDue(store, settings, nowMs)
   readonly property var profile: Model.activeProfile(settings)
 
   // Players playing a video right now (browsers and video players).
@@ -164,7 +167,7 @@ Item {
     var loaded = Model.normalizeState(parse(stateFile.text()))
     var now = Date.now()
     loaded.session = Model.resumeSession(loaded.session, now, settings.naturalBreakMinutes * 60000)
-    store = loaded
+    store = Model.markSeen(loaded, now)
     nowMs = now
     lastTickMs = now
     ready = true
@@ -180,9 +183,10 @@ Item {
   }
 
   function updateSession(changes) {
-    var next = Model.normalizeState(store)
+    var now = Date.now()
+    var next = Model.markSeen(Model.normalizeState(store), now)
     for (var key in changes) next.session[key] = changes[key]
-    next.session.lastSeenMs = Date.now()
+    next.session.lastSeenMs = now
     store = next
     saveState()
   }
@@ -358,6 +362,15 @@ Item {
     if (resting && Date.now() - session.restSinceMs >= restSettleMs) endRest()
   }
 
+  // A glass of water, from the card, the status card or a script. -1 takes
+  // back one counted by mistake.
+  function addWater(delta) {
+    var now = Date.now()
+    nowMs = now
+    store = Model.addWater(store, delta, now)
+    saveState()
+  }
+
   function pauseVideo() {
     var players = videoPlayers.slice()
     for (var i = 0; i < players.length; i++)
@@ -429,6 +442,7 @@ Item {
     function focus(minutes: int): void { root.startFocus(minutes) }
     function endFocus(): void { root.endFocus() }
     function rest(): void { root.startRest() }
+    function water(): void { root.addWater(1) }
     function endRest(): void { root.endRest() }
     function done(): void { if (root.cardOpen) root.done() }
     function snooze(): void { if (root.cardOpen) root.snooze() }
@@ -444,6 +458,7 @@ Item {
         snoozed: root.snoozed,
         resting: root.resting,
         videoPlaying: root.videoPlaying,
+        minutesWithoutWater: root.minutesWithoutWater,
         exercise: root.currentId,
         today: root.stats
       })

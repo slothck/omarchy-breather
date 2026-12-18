@@ -138,7 +138,7 @@ test("record and stats: today and the last seven days", () => {
   st = M.record(st, "snoozed", null, null, NOW)
   st = M.record(st, "done", { id: "b" }, "snack", NOW - 3 * 86400000)
   st = M.record(st, "done", { id: "c" }, "snack", NOW - 9 * 86400000)
-  eq(M.stats(st, NOW), { todayDone: 1, todayNatural: 1, weekDone: 2, weekNatural: 1 })
+  eq(M.stats(st, NOW), { todayDone: 1, todayNatural: 1, todayWater: 0, weekDone: 2, weekNatural: 1 })
   eq(st.breakCount, 3)
   const old = M.record(st, "done", { id: "d" }, "move", NOW + 200 * 86400000)
   eq(Object.keys(old.days).length, 1)
@@ -180,6 +180,30 @@ test("video: browsers and video players count, music players do not", () => {
   eq(own.videoApps, ["rhythmbox"]); eq(own.audioApps, ["brave"])
   assert(M.isVideoApp("Rhythmbox", "org.gnome.Rhythmbox3", own))
   assert(!M.isVideoApp("Brave", "brave-browser", own))
+})
+
+test("water: counts glasses, nudges after a long stretch without one", () => {
+  const s = M.normalizeSettings({})
+  eq(s.water, { enabled: true, glassMl: 250, goalGlasses: 0, nudgeMinutes: 150 })
+  eq(M.normalizeSettings({ water: { enabled: false, glassMl: 9999, goalGlasses: "x" } }).water,
+    { enabled: false, glassMl: 2000, goalGlasses: 0, nudgeMinutes: 150 })
+  let st = M.markSeen(M.defaultState(), NOW)
+  eq(M.minutesWithoutWater(st, s, NOW + 60 * 60000), 60)
+  assert(!M.waterDue(st, s, NOW + 149 * 60000))
+  assert(M.waterDue(st, s, NOW + 150 * 60000))
+  st = M.addWater(st, 1, NOW + 100 * 60000)
+  assert(!M.waterDue(st, s, NOW + 200 * 60000))
+  st = M.addWater(st, 1, NOW + 101 * 60000)
+  eq(M.stats(st, NOW + 102 * 60000).todayWater, 2)
+  st = M.addWater(st, -1, NOW + 102 * 60000)
+  eq(M.stats(st, NOW + 102 * 60000).todayWater, 1)
+  eq(M.markSeen(st, NOW + 300 * 60000).days[M.dayKey(NOW)].firstMs, NOW)
+  eq(M.minutesWithoutWater(st, M.normalizeSettings({ water: { enabled: false } }), NOW), -1)
+  // Yesterday's glass does not count today.
+  const tomorrow = NOW + 86400000
+  const next = M.markSeen(st, tomorrow)
+  eq(M.minutesWithoutWater(next, s, tomorrow + 30 * 60000), 30)
+  eq(M.normalizeState(next).days[M.dayKey(NOW)].water, 1)
 })
 
 if (failures) { console.log(failures + " failed"); process.exit(1) }

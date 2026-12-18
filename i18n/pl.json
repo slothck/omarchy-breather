@@ -61,5 +61,13 @@
   "card.harderReps": "Następnym razem kilka powtórzeń więcej.",
   "card.harderNone": "Rób wolniej i dokładniej: to też podnosi trudność.",
   "card.removed": "Nie zaproponuję go więcej. Jeśli powodem był ból, fizjoterapeuta pomoże dobrać ćwiczenia.",
-  "card.nothing": "Wstań, przeciągnij się i przejdź się przez minutę."
+  "card.nothing": "Wstań, przeciągnij się i przejdź się przez minutę.",
+  "water.add": "Szklanka wody",
+  "water.added": {"one": "Zapisane: %1 szklanka dziś", "few": "Zapisane: %1 szklanki dziś", "many": "Zapisane: %1 szklanek dziś", "other": "Zapisane: %1 szklanki dziś"},
+  "water.today": {"one": "Woda dziś: %1 szklanka (%2 l)", "few": "Woda dziś: %1 szklanki (%2 l)", "many": "Woda dziś: %1 szklanek (%2 l)", "other": "Woda dziś: %1 szklanki (%2 l)"},
+  "water.todayGoal": "Woda dziś: %1 z %2 szklanek (%3 l)",
+  "water.undo": "Cofnij",
+  "water.move": "Przy okazji dolej wody do szklanki albo butelki.",
+  "water.nudge": "Ostatnia szklanka wody ponad %1 h temu. Może teraz?",
+  "water.nudgeToday": "Dziś jeszcze bez wody. Może szklanka przy okazji?"
 }

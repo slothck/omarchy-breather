@@ -54,7 +54,8 @@ function defaultSettings() {
     bands: [],
     links: {},
     videoApps: [],
-    audioApps: []
+    audioApps: [],
+    water: { enabled: true, glassMl: 250, goalGlasses: 0, nudgeMinutes: 150 }
   }
 }
 
@@ -66,6 +67,17 @@ function normalizeAppList(raw) {
     if (name !== "" && out.indexOf(name) === -1) out.push(name)
   }
   return out
+}
+
+function normalizeWater(raw, d) {
+  var w = isObject(raw) ? raw : {}
+  return {
+    enabled: typeof w.enabled === "boolean" ? w.enabled : d.enabled,
+    glassMl: Math.round(clampNumber(w.glassMl, 50, 2000, d.glassMl)),
+    // 0 means no goal: the card only counts.
+    goalGlasses: Math.round(clampNumber(w.goalGlasses, 0, 30, d.goalGlasses)),
+    nudgeMinutes: Math.round(clampNumber(w.nudgeMinutes, 30, 600, d.nudgeMinutes))
+  }
 }
 
 function normalizeProfile(raw, fallback) {
@@ -97,7 +109,8 @@ function normalizeSettings(raw) {
     bands: [],
     links: {},
     videoApps: normalizeAppList(s.videoApps),
-    audioApps: normalizeAppList(s.audioApps)
+    audioApps: normalizeAppList(s.audioApps),
+    water: normalizeWater(s.water, d.water)
   }
   var rawProfiles = isObject(s.profiles) ? s.profiles : {}
   out.profiles.home = normalizeProfile(rawProfiles.home, d.profiles.home)
@@ -157,13 +170,14 @@ function defaultSession() {
 }
 
 function defaultState() {
-  return { version: 1, days: {}, lastDone: {}, progress: {}, disabled: [], breakCount: 0, session: defaultSession() }
+  return { version: 1, days: {}, lastDone: {}, progress: {}, disabled: [], breakCount: 0, lastWaterMs: 0, session: defaultSession() }
 }
 
 function normalizeState(raw) {
   var s = isObject(raw) ? raw : {}
   var out = defaultState()
   out.breakCount = Math.round(clampNumber(s.breakCount, 0, 1e9, 0))
+  out.lastWaterMs = clampNumber(s.lastWaterMs, 0, 1e14, 0)
   if (isObject(s.session)) {
     var keys = ["workStartMs", "focusUntilMs", "snoozeUntilMs", "restSinceMs", "lastSeenMs"]
     for (var si = 0; si < keys.length; si++)
@@ -179,6 +193,8 @@ function normalizeState(raw) {
         skipped: Math.round(clampNumber(src.skipped, 0, 1000, 0)),
         snoozed: Math.round(clampNumber(src.snoozed, 0, 1000, 0)),
         natural: Math.round(clampNumber(src.natural, 0, 1000, 0)),
+        water: Math.round(clampNumber(src.water, 0, 100, 0)),
+        firstMs: clampNumber(src.firstMs, 0, 1e14, 0),
         byCategory: {}
       }
       if (isObject(src.byCategory)) {
@@ -404,7 +420,7 @@ function resumeSession(session, now, naturalBreakMs) {
 function record(state, kind, ex, category, now) {
   var next = copy(state)
   var key = dayKey(now)
-  var entry = next.days[key] || { done: 0, skipped: 0, snoozed: 0, natural: 0, byCategory: {} }
+  var entry = next.days[key] || emptyDay(now)
   if (kind === "done" || kind === "skipped" || kind === "snoozed" || kind === "natural")
     entry[kind] = (entry[kind] || 0) + 1
   if (kind === "done" && category && CATEGORIES.indexOf(category) !== -1)
@@ -414,6 +430,50 @@ function record(state, kind, ex, category, now) {
   next.days[key] = entry
   next.days = pruneDays(next.days, now)
   return next
+}
+
+function emptyDay(now) {
+  return { done: 0, skipped: 0, snoozed: 0, natural: 0, water: 0, firstMs: now, byCategory: {} }
+}
+
+// Notes the first moment of the day at the computer, the start of the
+// stretch the water nudge measures when nothing has been drunk yet today.
+function markSeen(state, now) {
+  var key = dayKey(now)
+  if (state.days[key] && state.days[key].firstMs > 0) return state
+  var next = copy(state)
+  var entry = next.days[key] || emptyDay(now)
+  if (!(entry.firstMs > 0)) entry.firstMs = now
+  next.days[key] = entry
+  next.days = pruneDays(next.days, now)
+  return next
+}
+
+// delta +1 for a glass drunk, -1 to take back one counted by mistake.
+function addWater(state, delta, now) {
+  var next = copy(state)
+  var key = dayKey(now)
+  var entry = next.days[key] || emptyDay(now)
+  entry.water = Math.max(0, Math.min(100, (entry.water || 0) + (delta < 0 ? -1 : 1)))
+  if (delta > 0) next.lastWaterMs = now
+  next.days[key] = entry
+  next.days = pruneDays(next.days, now)
+  return next
+}
+
+// Minutes since the last glass, counted from today's first moment at the
+// computer when nothing has been drunk today; -1 when water is switched off.
+function minutesWithoutWater(state, settings, now) {
+  if (!settings.water || !settings.water.enabled) return -1
+  var today = state.days[dayKey(now)]
+  var since = today && today.firstMs > 0 ? today.firstMs : now
+  if (state.lastWaterMs > since) since = state.lastWaterMs
+  return Math.max(0, Math.floor((now - since) / 60000))
+}
+
+function waterDue(state, settings, now) {
+  var m = minutesWithoutWater(state, settings, now)
+  return m >= 0 && m >= settings.water.nudgeMinutes
 }
 
 function disable(state, id) {
@@ -435,6 +495,7 @@ function stats(state, now) {
   return {
     todayDone: today.done || 0,
     todayNatural: today.natural || 0,
+    todayWater: today.water || 0,
     weekDone: weekDone,
     weekNatural: weekNatural
   }
@@ -473,7 +534,8 @@ if (typeof module !== "undefined") {
     defaultState: defaultState, normalizeState: normalizeState,
     activeProfile: activeProfile, isEligible: isEligible, chooseCategory: chooseCategory,
     pickExercise: pickExercise, resolveBand: resolveBand, repsFor: repsFor,
-    makeHarder: makeHarder, resumeSession: resumeSession, isVideoApp: isVideoApp, record: record, disable: disable, stats: stats,
+    makeHarder: makeHarder, resumeSession: resumeSession, isVideoApp: isVideoApp, record: record,
+    markSeen: markSeen, addWater: addWater, minutesWithoutWater: minutesWithoutWater, waterDue: waterDue, disable: disable, stats: stats,
     localized: localized, localizedList: localizedList, resolveLink: resolveLink
   }
 }

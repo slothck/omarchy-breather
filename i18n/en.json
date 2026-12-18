@@ -61,5 +61,13 @@
   "card.harderReps": "Next time a few more repetitions.",
   "card.harderNone": "Make it slower and stricter: that is harder too.",
   "card.removed": "It won't be suggested again. If it was pain, a physiotherapist can pick exercises that suit you.",
-  "card.nothing": "Stand up, stretch, and walk for a minute."
+  "card.nothing": "Stand up, stretch, and walk for a minute.",
+  "water.add": "Glass of water",
+  "water.added": {"one": "Noted: %1 glass today", "other": "Noted: %1 glasses today"},
+  "water.today": {"one": "Water today: %1 glass (%2 l)", "other": "Water today: %1 glasses (%2 l)"},
+  "water.todayGoal": "Water today: %1 of %2 glasses (%3 l)",
+  "water.undo": "Undo",
+  "water.move": "While you are up, refill your glass or bottle.",
+  "water.nudge": "Your last glass of water was over %1 h ago. Maybe now?",
+  "water.nudgeToday": "No water yet today. A glass while you are up?"
 }

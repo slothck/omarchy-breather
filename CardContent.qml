@@ -26,6 +26,18 @@ Item {
     wrapMode: Text.WordWrap
   }
 
+  // Glasses today, with litres, and the goal when one is set.
+  function waterText() {
+    if (!host || !host.hasService) return ""
+    var svc = content.service
+    var n = svc.stats.todayWater
+    var litres = Commons.I18n.formatNumber(n * svc.settings.water.glassMl / 1000, 1)
+    if (svc.settings.water.goalGlasses > 0)
+      return strings.t("water.todayGoal").arg(Commons.I18n.formatNumber(n))
+        .arg(Commons.I18n.formatNumber(svc.settings.water.goalGlasses)).arg(litres)
+    return strings.tn("water.today", n).arg(Commons.I18n.formatNumber(n)).arg(litres)
+  }
+
   component Chip: Button {
     foreground: Commons.Color.popups.text
     fontSize: Style.font.bodySmall
@@ -123,6 +135,18 @@ Item {
 
     Label {
       width: parent.width
+      visible: host.hasService && content.service.waterEnabled
+        && (content.service.waterDue || content.service.currentCategory === "move")
+      text: !visible ? ""
+        : "󰆫  " + (!content.service.waterDue ? strings.t("water.move")
+          : content.service.stats.todayWater === 0 ? strings.t("water.nudgeToday")
+          : strings.t("water.nudge").arg(Commons.I18n.formatNumber(Math.floor(content.service.minutesWithoutWater / 60))))
+      color: Commons.Color.popups.text
+      font.pixelSize: Style.font.bodySmall
+    }
+
+    Label {
+      width: parent.width
       visible: host.cardNote !== ""
       text: host.cardNote
       color: Commons.Color.accent
@@ -156,6 +180,17 @@ Item {
     Flow {
       width: parent.width
       spacing: Style.spacing.sm
+      Chip {
+        text: strings.t("water.add")
+        iconText: "󰆫"
+        visible: host.hasService && content.service.waterEnabled
+        onClicked: {
+          if (!content.service) return
+          content.service.addWater(1)
+          var n = content.service.stats.todayWater
+          host.cardNote = strings.tn("water.added", n).arg(Commons.I18n.formatNumber(n))
+        }
+      }
       Chip {
         text: strings.t("card.another")
         iconText: "󰑐"
@@ -252,6 +287,25 @@ Item {
         .arg(Commons.I18n.formatNumber(content.service.stats.weekNatural))
       color: Qt.darker(Commons.Color.popups.text, 1.35)
       font.pixelSize: Style.font.caption
+    }
+
+    Row {
+      spacing: Style.spacing.sm
+      visible: host.hasService && content.service.waterEnabled
+      Label {
+        anchors.verticalCenter: parent.verticalCenter
+        text: "󰆫  " + content.waterText() + "   "
+        font.pixelSize: Style.font.bodySmall
+      }
+      Chip {
+        text: "+1"
+        onClicked: if (content.service) content.service.addWater(1)
+      }
+      Chip {
+        text: strings.t("water.undo")
+        visible: host.hasService && content.service.stats.todayWater > 0
+        onClicked: if (content.service) content.service.addWater(-1)
+      }
     }
 
     Flow {
