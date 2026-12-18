@@ -38,6 +38,21 @@ Item {
   implicitWidth: columns * cellSize
   implicitHeight: rows * cellSize
 
+  // How far the pixels are moved so they start on a whole screen pixel: the
+  // card can sit at a fraction of one when the display is scaled by 1.25 or
+  // 1.5, which would leave every edge half a pixel soft.
+  property real alignX: 0
+  property real alignY: 0
+
+  function realign() {
+    if (!visible || !Window.window) return
+    var p = mapToItem(null, 0, 0)
+    var dx = (Math.round(p.x * dpr) - p.x * dpr) / dpr
+    var dy = (Math.round(p.y * dpr) - p.y * dpr) / dpr
+    if (Math.abs(dx - alignX) > 0.001) alignX = dx
+    if (Math.abs(dy - alignY) > 0.001) alignY = dy
+  }
+
   property var frames: []
   property var sequence: []
   property int tick: 0
@@ -86,6 +101,7 @@ Item {
     else if (!motion) shown = frame(steps)
     else shown = frame(sequence[tick % sequence.length])
     figure.requestPaint()
+    realign()
   }
 
   Component.onCompleted: rebuild()
@@ -94,6 +110,17 @@ Item {
   onTChanged: if (!animate) refresh()
   onMotionChanged: refresh()
   onPaletteChanged: { grid.requestPaint(); figure.requestPaint() }
+  onVisibleChanged: if (visible) settle.restart()
+  onDprChanged: settle.restart()
+  onXChanged: settle.restart()
+  onYChanged: settle.restart()
+
+  // The card grows in when it opens; check again once it has settled.
+  Timer {
+    id: settle
+    interval: Math.max(50, Style.duration(400))
+    onTriggered: root.realign()
+  }
 
   Timer {
     // A whole cycle lasts spec.seconds (4 by default).
@@ -103,36 +130,43 @@ Item {
     onTriggered: { root.tick = (root.tick + 1) % Math.max(1, root.sequence.length); root.refresh() }
   }
 
-  Canvas {
-    id: grid
-    anchors.fill: parent
-    onWidthChanged: requestPaint()
-    onHeightChanged: requestPaint()
-    onPaint: {
-      var ctx = getContext("2d")
-      ctx.reset()
-      ctx.fillStyle = root.palette.off
-      var size = root.cellSize - 1 / root.dpr
-      for (var y = 0; y < root.rows; y++)
-        for (var x = 0; x < root.columns; x++) ctx.fillRect(x * root.cellSize, y * root.cellSize, size, size)
-    }
-  }
+  Item {
+    x: root.alignX
+    y: root.alignY
+    width: root.width
+    height: root.height
 
-  Canvas {
-    id: figure
-    anchors.fill: parent
-    onWidthChanged: requestPaint()
-    onHeightChanged: requestPaint()
-    onPaint: {
-      var ctx = getContext("2d")
-      ctx.reset()
-      var f = root.shown
-      if (!f) return
-      var size = root.cellSize - 1 / root.dpr
-      var c = f.cells
-      for (var i = 0; i < c.length; i += 4) {
-        ctx.fillStyle = (c[i + 3] === 2 ? root.palette.full : root.palette.half)[c[i + 2]]
-        ctx.fillRect(c[i] * root.cellSize, c[i + 1] * root.cellSize, size, size)
+    Canvas {
+      id: grid
+      anchors.fill: parent
+      onWidthChanged: requestPaint()
+      onHeightChanged: requestPaint()
+      onPaint: {
+        var ctx = getContext("2d")
+        ctx.reset()
+        ctx.fillStyle = root.palette.off
+        var size = root.cellSize - 1 / root.dpr
+        for (var y = 0; y < root.rows; y++)
+          for (var x = 0; x < root.columns; x++) ctx.fillRect(x * root.cellSize, y * root.cellSize, size, size)
+      }
+    }
+
+    Canvas {
+      id: figure
+      anchors.fill: parent
+      onWidthChanged: requestPaint()
+      onHeightChanged: requestPaint()
+      onPaint: {
+        var ctx = getContext("2d")
+        ctx.reset()
+        var f = root.shown
+        if (!f) return
+        var size = root.cellSize - 1 / root.dpr
+        var c = f.cells
+        for (var i = 0; i < c.length; i += 4) {
+          ctx.fillStyle = (c[i + 3] === 2 ? root.palette.full : root.palette.half)[c[i + 2]]
+          ctx.fillRect(c[i] * root.cellSize, c[i + 1] * root.cellSize, size, size)
+        }
       }
     }
   }
