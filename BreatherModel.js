@@ -937,7 +937,7 @@ function pixelShapes(pose) {
     var kind = p.accent ? PIXEL_KIND.mark : PIXEL_KIND.prop
     if (p.type === "line") line(p.points, Math.max(0.9, (p.width || 1.6) * 0.55), kind, p.opacity)
     else if (p.type === "band") line(p.points, 0.9, PIXEL_KIND.mark, p.opacity)
-    else if (p.type === "ball" && p.at) line(circlePoints(p.at, p.r, p.r, 0, Math.PI * 2, 20), 1, kind, p.opacity)
+    else if (p.type === "ball" && p.at) shapes.push({ disc: p.at, r: p.r, kind: kind, opacity: p.opacity })
     else if (p.type === "loop" && p.at) line(circlePoints(p.at, p.r, p.r, 0, Math.PI * 2, 12), 0.9, PIXEL_KIND.mark, p.opacity)
     else if (p.type === "disc" && p.at) line(circlePoints(p.at, p.w / 2, p.h / 2, 0, Math.PI * 2, 24), 1, kind, p.opacity)
     else if (p.type === "headphones" && p.at) {
@@ -947,9 +947,10 @@ function pixelShapes(pose) {
       for (var b = 0; b < 3; b++) line(circlePoints(p.at, 3 + b * 3.4, 3 + b * 3.4, -0.55, 0.55, 6), 0.8, kind, p.opacity)
     } else if (p.type === "gaze" && p.points.length >= 2) {
       var a0 = p.points[0], a1 = p.points[1]
-      for (var g = 0; g < 10; g += 2)
-        line([[a0[0] + (a1[0] - a0[0]) * g / 10, a0[1] + (a1[1] - a0[1]) * g / 10],
-              [a0[0] + (a1[0] - a0[0]) * (g + 1) / 10, a0[1] + (a1[1] - a0[1]) * (g + 1) / 10]], 0.8, kind, p.opacity)
+      // Three dashes, thick enough to stay whole on the grid.
+      for (var g = 0; g < 7; g += 3)
+        line([[a0[0] + (a1[0] - a0[0]) * g / 8, a0[1] + (a1[1] - a0[1]) * g / 8],
+              [a0[0] + (a1[0] - a0[0]) * (g + 2) / 8, a0[1] + (a1[1] - a0[1]) * (g + 2) / 8]], 1.2, kind, p.opacity)
     } else if (p.type === "note" && p.at) {
       shapes.push({ disc: [p.at[0] - 0.5, p.at[1]], r: 2, kind: kind, opacity: p.opacity })
       line([[p.at[0] + 1.3, p.at[1]], [p.at[0] + 1.3, p.at[1] - 8], [p.at[0] + 4.5, p.at[1] - 6]], 0.8, kind, p.opacity)

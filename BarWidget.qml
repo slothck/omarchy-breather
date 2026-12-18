@@ -4,7 +4,6 @@ import Quickshell.Hyprland
 import qs.Ui
 import qs.Commons
 import qs.Commons as Commons
-import "BreatherModel.js" as Model
 
 // A small ring on the bar that fills up while you work. When a break is due it
 // pulses gently; at the next lull in your typing a card slides out of it with

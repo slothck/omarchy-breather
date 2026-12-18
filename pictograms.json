@@ -1658,7 +1658,14 @@
      "r": 3.2,
      "front": true
     }
-   ]
+   ],
+   "zoom": {
+    "scale": 1.35,
+    "center": [
+     52,
+     64
+    ]
+   }
   },
   "ball_thoracic": {
    "view": "side",
@@ -2874,12 +2881,12 @@
      "type": "gaze",
      "points": [
       [
-       68,
-       15
+       69,
+       16
       ],
       [
-       119,
-       8
+       109,
+       27
       ]
      ],
      "accent": true,

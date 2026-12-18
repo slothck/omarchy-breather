@@ -61,7 +61,7 @@ Item {
   function mixColor(a, b, k) { return Qt.rgba(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, 1) }
 
   // Fill colours by kind (prop, far limb, body, near arm, mark) and level.
-  readonly property var palette: {
+  readonly property var colours: {
     var near = mixColor(ink, highlight, 0.3)
     var full = [muted, mixColor(ink, background, 0.5), ink, near, mark]
     var half = full.map(function(c) { return mixColor(c, background, 0.5) })
@@ -109,7 +109,7 @@ Item {
   onColumnsChanged: rebuild()
   onTChanged: if (!animate) refresh()
   onMotionChanged: refresh()
-  onPaletteChanged: { grid.requestPaint(); figure.requestPaint() }
+  onColoursChanged: { grid.requestPaint(); figure.requestPaint() }
   onVisibleChanged: if (visible) settle.restart()
   onDprChanged: settle.restart()
   onXChanged: settle.restart()
@@ -144,7 +144,7 @@ Item {
       onPaint: {
         var ctx = getContext("2d")
         ctx.reset()
-        ctx.fillStyle = root.palette.off
+        ctx.fillStyle = root.colours.off
         var size = root.cellSize - 1 / root.dpr
         for (var y = 0; y < root.rows; y++)
           for (var x = 0; x < root.columns; x++) ctx.fillRect(x * root.cellSize, y * root.cellSize, size, size)
@@ -164,7 +164,7 @@ Item {
         var size = root.cellSize - 1 / root.dpr
         var c = f.cells
         for (var i = 0; i < c.length; i += 4) {
-          ctx.fillStyle = (c[i + 3] === 2 ? root.palette.full : root.palette.half)[c[i + 2]]
+          ctx.fillStyle = (c[i + 3] === 2 ? root.colours.full : root.colours.half)[c[i + 2]]
           ctx.fillRect(c[i] * root.cellSize, c[i + 1] * root.cellSize, size, size)
         }
       }

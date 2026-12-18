@@ -4,6 +4,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.Mpris
 import qs.Commons
+import qs.Commons as Commons
 import "BreatherModel.js" as Model
 
 // Breather's clock: how long you have been at the computer without a real
@@ -214,7 +215,7 @@ Item {
 
   // A theme switch replaces the file; the accent changing is the sign.
   Connections {
-    target: Color
+    target: Commons.Color
     function onAccentChanged() { themeColors.reload() }
   }
 

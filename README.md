@@ -9,8 +9,9 @@ short exercise, chosen for the equipment you have. The card never takes the
 keyboard and never covers the screen: **Done**, **In 10 min** or **Skip**.
 
 <p>
-  <img src="docs/card.png" alt="A break card offering a face pull with a yellow band" width="420">
-  <img src="docs/status.png" alt="Breather's status card with today's breaks and settings" width="420">
+  <img src="docs/card.png" alt="A break card offering a face pull with a yellow band" width="388">
+  <img src="docs/winddown.png" alt="The evening wind-down card with three steps" width="388">
+  <img src="docs/status.png" alt="Breather's status card with today's breaks and settings" width="388">
 </p>
 
 - Every exercise has a small moving pictogram on a grid of square pixels,
@@ -79,6 +80,21 @@ omarchy plugin add https://github.com/slothck/omarchy-breather --enable
 ```
 
 Update it later with `omarchy plugin update ck2nb.breather`.
+
+### Requirements
+
+- Omarchy with its shell (Quickshell); nothing else for the breaks, water and
+  wind-down.
+- For the watch only: KDE Connect on the computer and on the phone (see
+  [Watch](#watch)). Breather asks for nothing it does not use.
+- For the tests only: Node.js.
+
+### Remove
+
+```bash
+omarchy plugin remove ck2nb.breather
+rm -rf ~/.config/breather ~/.local/state/breather   # your settings and log
+```
 
 ## Settings
 
@@ -176,6 +192,7 @@ node tests/model.test.js                         # the logic
 tests/preview-card.sh break band_face_pull out.png  # the card, offscreen
 tests/pictogram-sheet.sh out.png [ids...]        # pictograms at start, middle, end
 omarchy agent look plugin .                      # the ring on a strip of bar
+tests/lint.sh                                    # qmllint with Omarchy's settings
 ```
 
 Exercises are data in `exercises.json`, in English and Polish; a new language
