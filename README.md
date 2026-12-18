@@ -1,0 +1,122 @@
+# Breather
+
+Gentle active breaks for the Omarchy shell.
+
+A small ring on the bar fills while you work. When a break is due it pulses
+softly, and at the next lull in your typing a card slides out of it with one
+short exercise, chosen for the equipment you have. The card never takes the
+keyboard and never covers the screen: **Done**, **In 10 min** or **Skip**.
+
+<p>
+  <img src="docs/card.png" alt="A break card offering a face pull with a yellow band" width="420">
+  <img src="docs/status.png" alt="Breather's status card with today's breaks and settings" width="420">
+</p>
+
+- Work time counts only while you use the computer. Being away for 5 minutes
+  counts as a break you took on your own, and the clock starts again.
+- A due card waits for a pause in your typing (or 5 minutes at most), and
+  stays hidden under fullscreen windows and on the lock screen.
+- **Focus for an hour** holds breaks back; a due break comes at the next lull
+  afterwards.
+- Every second break is a change of position (sit, stand, walk). The others
+  follow a daily plan: neck and shoulders, short vigorous "exercise snacks",
+  then mobility and calm.
+- **Too easy** moves you to your next band, then adds repetitions.
+  **Not for me** drops an exercise for good. **Another** swaps it.
+
+## Why these exercises
+
+Each exercise carries a short note when it rests on a study:
+
+- 2 minutes a day of band lateral raises eased neck and shoulder pain in
+  office workers (Andersen et al. 2011, randomised trial). It is offered first
+  each day.
+- 2 minutes of light walking every 20 minutes lowered blood sugar after meals
+  (Dunstan et al. 2012).
+- Short bursts of vigorous everyday activity were linked to lower mortality
+  (Stamatakis et al. 2022, observational).
+- 5 minutes of cyclic sighing improved mood more than 5 minutes of meditation
+  (Balban et al. 2023).
+- There is no single correct posture; changing position is what matters
+  (Slater et al. 2019).
+
+The rest are common, safe exercises. This is not medical advice: if something
+hurts, see a physiotherapist.
+
+## Install
+
+```bash
+omarchy plugin add https://github.com/slothck/omarchy-breather --enable
+```
+
+Update it later with `omarchy plugin update ck2nb.breather`.
+
+## Settings
+
+Click the ring for today's breaks, the place you are (home or office, each
+with its own equipment), and the time between breaks. Everything else lives in
+`~/.config/breather/settings.json`:
+
+```json
+{
+  "workMinutes": 50,
+  "snoozeMinutes": 10,
+  "naturalBreakMinutes": 5,
+  "profile": "home",
+  "profiles": {
+    "home":   { "equipment": ["desk", "loop_band", "door_anchor", "mat"], "floor": true,  "noisy": true },
+    "office": { "equipment": [], "floor": false, "noisy": false }
+  },
+  "bands": [
+    { "type": "loop", "label": "yellow", "kg": 4 },
+    { "type": "loop", "label": "red", "kg": 10 },
+    { "type": "mini", "label": "green mini", "kg": 12 }
+  ],
+  "links": { "band_face_pull": "~/Documents/band-guide.pdf" }
+}
+```
+
+- `equipment`: `desk` (height-adjustable), `loop_band`, `tube_band`,
+  `mini_band`, `door_anchor`, `pushup_handles`, `rehab_ball`, `massage_ball`,
+  `mat`, `balance_disc`, `stairs`.
+- `bands`: your own bands, `type` one of `loop`, `tube`, `mini`. Give the
+  maker's kilograms when you know them; Breather orders bands by them and
+  never guesses from colour, since every maker uses its own colours.
+- `links`: your own instructions for an exercise (a web address or a file),
+  shown as **My instructions** on its card. Exercise ids are in
+  `exercises.json`.
+
+The log of breaks is in `~/.local/state/breather/state.json` and never leaves
+the machine.
+
+## Keyboard and scripts
+
+```bash
+omarchy-shell breather breakNow
+omarchy-shell breather focus 60
+omarchy-shell breather endFocus
+omarchy-shell breather done      # or snooze, skip, while a card is open
+omarchy-shell breather status
+```
+
+## Development
+
+```bash
+node tests/model.test.js                         # the logic
+tests/preview-card.sh break band_face_pull out.png  # the card, offscreen
+omarchy agent look plugin .                      # the ring on a strip of bar
+```
+
+Exercises are data in `exercises.json`, in English and Polish; a new language
+is a new key in each `name`, `dose` and `cues`, plus a file in `i18n/`.
+New exercises and translations are welcome as pull requests.
+
+## Licence
+
+MIT. Use it, change it, share it.
+
+---
+
+**Po polsku:** Breather to wtyczka do paska Omarchy, która przypomina o
+aktywnych przerwach bez blokowania ekranu. Interfejs i ćwiczenia są po polsku,
+gdy Omarchy ma ustawiony język polski.

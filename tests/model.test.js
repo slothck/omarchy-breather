@@ -1,0 +1,171 @@
+// Run: node tests/model.test.js
+const fs = require("fs")
+const path = require("path")
+const assert = require("assert")
+const vm = require("vm")
+
+const root = path.join(__dirname, "..")
+const source = fs.readFileSync(path.join(root, "BreatherModel.js"), "utf8").replace(/^\.pragma library\s*$/m, "")
+const sandbox = { module: { exports: {} } }
+vm.runInNewContext(source, sandbox)
+const M = sandbox.module.exports
+const library = JSON.parse(fs.readFileSync(path.join(root, "exercises.json"), "utf8"))
+
+let failures = 0
+function test(name, fn) {
+  try { fn(); console.log("ok   " + name) }
+  catch (e) { failures++; console.log("FAIL " + name + "\n     " + e.message) }
+}
+const eq = (a, b) => assert.deepStrictEqual(JSON.parse(JSON.stringify(a)), b)
+
+const NOW = new Date(2026, 11, 18, 10, 0, 0).getTime()
+function settingsWith(equipment, extra) {
+  return M.normalizeSettings(Object.assign({
+    profiles: { home: { equipment }, office: { equipment: ["desk"] } },
+    bands: [
+      { type: "loop", label: "red", kg: 10 },
+      { type: "loop", label: "yellow", kg: 4 },
+      { type: "loop", label: "black", kg: 20 },
+      { type: "mini", label: "green", kg: 12 }
+    ]
+  }, extra || {}))
+}
+
+test("library: ids unique, categories and equipment known, both languages", () => {
+  const ids = new Set()
+  for (const ex of library.exercises) {
+    assert(!ids.has(ex.id), "duplicate " + ex.id); ids.add(ex.id)
+    assert(/^[a-z0-9_]+$/.test(ex.id), ex.id)
+    assert(M.CATEGORIES.includes(ex.category), ex.id + " category")
+    for (const req of ex.equipment) for (const id of req.split("|")) assert(M.EQUIPMENT.includes(id), ex.id + " " + id)
+    for (const lang of ["en", "pl"]) {
+      assert(ex.name[lang] && ex.dose[lang], ex.id + " " + lang)
+      assert(ex.cues[lang].length >= 2, ex.id + " cues " + lang)
+    }
+    if (ex.evidence) assert(library.evidence[ex.evidence], ex.id + " evidence")
+  }
+  for (const c of M.CATEGORIES) assert(library.exercises.some(e => c === e.category && e.equipment.length === 0), "no-equipment " + c)
+})
+
+test("settings: defaults, clamps, unknown equipment and bad bands dropped", () => {
+  const s = M.normalizeSettings({ workMinutes: 3, profile: "gym", profiles: { home: { equipment: ["desk", "laser", "desk"] } },
+    bands: [{ type: "rope", kg: 3 }, { type: "loop", label: "x\u0007y", kg: "9" }], links: { "Bad Key": "x", ok_key: "/a" } })
+  eq(s.workMinutes, 15); eq(s.profile, "home"); eq(s.profiles.home.equipment, ["desk"])
+  eq(s.bands, [{ type: "loop", label: "xy", kg: 9 }]); eq(s.links, { ok_key: "/a" })
+  eq(M.normalizeSettings(null).workMinutes, 50)
+})
+
+test("state: garbage in, clean state out", () => {
+  const s = M.normalizeState({ days: { "nope": {}, "2026-12-18": { done: "2", byCategory: { neck: 1, fake: 4 } } },
+    disabled: ["a", "a", 5, "B"], lastDone: { x: "nan" }, progress: { y: { bandStep: 99 } } })
+  eq(s.days["2026-12-18"].done, 2); eq(s.days["2026-12-18"].byCategory, { neck: 1 })
+  eq(s.disabled, ["a"]); eq(s.lastDone, {}); eq(s.progress.y.bandStep, 20)
+})
+
+test("category: a day's order, every second break a position change", () => {
+  let st = M.defaultState()
+  const seen = []
+  for (let i = 0; i < 12; i++) {
+    const c = M.chooseCategory(st, NOW)
+    seen.push(c)
+    st = M.record(st, "done", { id: "x" + i }, c, NOW)
+  }
+  eq(seen, ["neck", "move", "snack", "move", "neck", "move", "snack", "move", "snack", "move", "mobility", "move"])
+})
+
+test("pick: the daily band exercise first, then the rest of the neck pool", () => {
+  const s = settingsWith(["loop_band", "door_anchor"])
+  let st = M.defaultState()
+  for (let i = 0; i < 5; i++) eq(M.pickExercise(library, s, st, NOW, { category: "neck", random: () => 0.99 }).exercise.id, "band_lateral_raise")
+  st = M.record(st, "done", { id: "band_lateral_raise" }, "neck", NOW)
+  const next = M.pickExercise(library, s, st, NOW, { category: "neck", random: () => 0 }).exercise.id
+  assert(next !== "band_lateral_raise", next)
+  const tomorrow = M.pickExercise(library, s, st, NOW + 86400000, { category: "neck", random: () => 0.99 }).exercise.id
+  eq(tomorrow, "band_lateral_raise")
+})
+
+test("pick: respects equipment, floor and disabled", () => {
+  const office = settingsWith([], { profile: "office" })
+  const st = M.defaultState()
+  for (let i = 0; i < 30; i++) {
+    const p = M.pickExercise(library, office, st, NOW, { random: () => (i % 3) / 3 })
+    assert(p, "something to pick")
+    assert(p.exercise.place !== "floor", "no floor in office: " + p.exercise.id)
+    for (const req of p.exercise.equipment) assert(req === "desk", "office has only the desk: " + p.exercise.id)
+  }
+  const home = settingsWith(["loop_band"])
+  const p = M.pickExercise(library, home, M.disable(st, "band_lateral_raise"), NOW, { category: "neck", random: () => 0 })
+  assert(p.exercise.id !== "band_lateral_raise")
+  assert(!p.exercise.equipment.includes("door_anchor"), "no anchor owned")
+})
+
+test("pick: the exercise done longest ago comes first", () => {
+  const s = settingsWith([])
+  let st = M.defaultState()
+  st = M.record(st, "done", { id: "chin_tuck" }, "neck", NOW - 1000)
+  const p = M.pickExercise(library, s, st, NOW, { category: "neck", random: () => 0 })
+  eq(p.exercise.id, "wall_slide")
+})
+
+test("pick: 'other' excludes the current one but never comes back empty", () => {
+  const s = settingsWith([])
+  const p = M.pickExercise(library, s, M.defaultState(), NOW, { category: "neck", excludeId: "chin_tuck", random: () => 0 })
+  assert(p.exercise.id !== "chin_tuck")
+})
+
+test("band: lightest fitting band, steps up when too easy, then reps", () => {
+  const s = settingsWith(["loop_band"])
+  const ex = library.exercises.find(e => e.id === "band_lateral_raise")
+  let st = M.defaultState()
+  eq(M.resolveBand(ex, s, st).band.label, "yellow")
+  let r = M.makeHarder(ex, s, st); eq(r.change, "band"); st = r.state
+  eq(M.resolveBand(ex, s, st).band.label, "red")
+  st = M.makeHarder(ex, s, st).state
+  eq(M.resolveBand(ex, s, st).band.label, "black")
+  r = M.makeHarder(ex, s, st); eq(r.change, "reps")
+  eq(M.repsFor(ex, r.state), 12 + 2)
+  const row = library.exercises.find(e => e.id === "band_row")
+  eq(M.resolveBand(row, s, M.defaultState()).band.label, "red")
+  const bridge = library.exercises.find(e => e.id === "glute_bridge")
+  eq(M.resolveBand(bridge, settingsWith(["mini_band", "mat"]), M.defaultState()).band.label, "green")
+  eq(M.resolveBand(bridge, settingsWith(["mat"]), M.defaultState()), null)
+})
+
+test("record and stats: today and the last seven days", () => {
+  let st = M.defaultState()
+  st = M.record(st, "done", { id: "a" }, "neck", NOW)
+  st = M.record(st, "natural", null, null, NOW)
+  st = M.record(st, "snoozed", null, null, NOW)
+  st = M.record(st, "done", { id: "b" }, "snack", NOW - 3 * 86400000)
+  st = M.record(st, "done", { id: "c" }, "snack", NOW - 9 * 86400000)
+  eq(M.stats(st, NOW), { todayDone: 1, todayNatural: 1, weekDone: 2, weekNatural: 1 })
+  eq(st.breakCount, 3)
+  const old = M.record(st, "done", { id: "d" }, "move", NOW + 200 * 86400000)
+  eq(Object.keys(old.days).length, 1)
+})
+
+test("links: web, home and absolute paths only", () => {
+  eq(M.resolveLink("https://example.com/a", "/home/u"), "https://example.com/a")
+  eq(M.resolveLink("~/Documents/band guide.pdf", "/home/u"), "file:///home/u/Documents/band%20guide.pdf")
+  eq(M.resolveLink("javascript:alert(1)", "/home/u"), "")
+  eq(M.resolveLink("relative/file", "/home/u"), "")
+})
+
+test("localized: language, base language, English", () => {
+  eq(M.localized({ en: "a", pl: "b" }, "pl"), "b")
+  eq(M.localized({ en: "a", pt: "c" }, "pt-BR"), "c")
+  eq(M.localized({ en: "a" }, "de"), "a")
+})
+
+test("session: kept across a quick restart, new after a long gap", () => {
+  const brk = 5 * 60000
+  const kept = M.resumeSession({ workStartMs: NOW - 30 * 60000, focusUntilMs: NOW + 1000, snoozeUntilMs: 0, lastSeenMs: NOW - 60000 }, NOW, brk)
+  eq(kept.workStartMs, NOW - 30 * 60000); eq(kept.focusUntilMs, NOW + 1000); eq(kept.lastSeenMs, NOW)
+  const fresh = M.resumeSession({ workStartMs: NOW - 30 * 60000, focusUntilMs: NOW - 1, snoozeUntilMs: NOW + 5, lastSeenMs: NOW - 6 * 60000 }, NOW, brk)
+  eq(fresh.workStartMs, NOW); eq(fresh.focusUntilMs, 0); eq(fresh.snoozeUntilMs, 0)
+  eq(M.resumeSession(M.defaultState().session, NOW, brk).workStartMs, NOW)
+  eq(M.normalizeState({ session: { workStartMs: "x", lastSeenMs: 5 } }).session, { workStartMs: 0, focusUntilMs: 0, snoozeUntilMs: 0, lastSeenMs: 5 })
+})
+
+if (failures) { console.log(failures + " failed"); process.exit(1) }
+console.log("all passed")

@@ -1,0 +1,386 @@
+{
+  "version": 1,
+  "evidence": {
+    "andersen2011": {
+      "label": { "en": "Andersen et al. 2011, randomised trial: 2 min a day with a band eased neck and shoulder pain", "pl": "Andersen i in. 2011, badanie z losowym przydziałem: 2 min dziennie z gumą zmniejszyło ból karku i barków" },
+      "url": "https://research.regionh.dk/da/publications/effectiveness-of-small-daily-amounts-of-progressive-resistance-tr/"
+    },
+    "dunstan2012": {
+      "label": { "en": "Dunstan et al. 2012: 2 min of light walking every 20 min lowered blood sugar after meals", "pl": "Dunstan i in. 2012: 2 min lekkiego chodzenia co 20 min obniżyło cukier po posiłku" },
+      "url": "https://pubmed.ncbi.nlm.nih.gov/22374636/"
+    },
+    "stamatakis2022": {
+      "label": { "en": "Stamatakis et al. 2022, observational: short bursts of vigorous everyday activity linked to lower mortality", "pl": "Stamatakis i in. 2022, obserwacyjne: krótkie zrywy intensywnego ruchu wiązały się z niższą śmiertelnością" },
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9800274"
+    },
+    "balban2023": {
+      "label": { "en": "Balban et al. 2023: 5 min of cyclic sighing a day improved mood more than 5 min of meditation", "pl": "Balban i in. 2023: 5 min oddechu z wydłużonym wydechem dziennie poprawiło nastrój bardziej niż 5 min medytacji" },
+      "url": "https://pubmed.ncbi.nlm.nih.gov/36630953/"
+    },
+    "slater2019": {
+      "label": { "en": "Slater et al. 2019: no single correct posture; changing position is what matters", "pl": "Slater i in. 2019: nie ma jednej poprawnej postawy, liczy się zmiana pozycji" },
+      "url": "https://pubmed.ncbi.nlm.nih.gov/31366294/"
+    }
+  },
+  "exercises": [
+    {
+      "id": "desk_switch",
+      "category": "move",
+      "minutes": 2,
+      "equipment": ["desk"],
+      "place": "standing",
+      "evidence": "slater2019",
+      "name": { "en": "Switch the desk and walk", "pl": "Zmień wysokość biurka i przejdź się" },
+      "dose": { "en": "2 minutes", "pl": "2 minuty" },
+      "cues": {
+        "en": ["Raise or lower the desktop, whichever you are not using now.", "Walk for two minutes: to the kitchen for water, around the flat.", "Come back to the new position."],
+        "pl": ["Podnieś albo opuść blat, odwrotnie niż teraz.", "Przejdź się 2 minuty: do kuchni po wodę, po mieszkaniu.", "Wróć do pracy w nowej pozycji."]
+      }
+    },
+    {
+      "id": "walk_2min",
+      "category": "move",
+      "minutes": 2,
+      "equipment": [],
+      "place": "standing",
+      "evidence": "dunstan2012",
+      "name": { "en": "Two minutes of walking", "pl": "2 minuty marszu" },
+      "dose": { "en": "2 minutes, easy pace", "pl": "2 minuty, spokojne tempo" },
+      "cues": {
+        "en": ["Get up and walk: around the flat, along a corridor, up and down stairs.", "An easy pace is enough; what counts is breaking up the sitting."],
+        "pl": ["Wstań i chodź: po mieszkaniu, korytarzem, po schodach.", "Wystarczy spokojne tempo; liczy się przerwanie siedzenia."]
+      }
+    },
+    {
+      "id": "disc_stand",
+      "category": "move",
+      "minutes": 5,
+      "equipment": ["desk", "balance_disc"],
+      "place": "standing",
+      "name": { "en": "Stand on the balance disc", "pl": "Praca na stojąco na dysku" },
+      "dose": { "en": "Next 5–15 minutes of work", "pl": "Najbliższe 5–15 minut pracy" },
+      "cues": {
+        "en": ["Raise the desk and put the disc under your feet.", "Keep working, shifting your weight gently from foot to foot.", "Step off when your feet get tired."],
+        "pl": ["Podnieś blat i postaw dysk pod stopami.", "Pracuj dalej, lekko przenosząc ciężar z nogi na nogę.", "Zejdź, gdy stopy się zmęczą."]
+      }
+    },
+    {
+      "id": "ball_sit",
+      "category": "move",
+      "minutes": 1,
+      "equipment": ["rehab_ball"],
+      "place": "desk",
+      "name": { "en": "Sit on the ball for a while", "pl": "Posiedź chwilę na piłce" },
+      "dose": { "en": "Next 10–15 minutes of work", "pl": "Najbliższe 10–15 minut pracy" },
+      "cues": {
+        "en": ["Swap the chair for the rehab ball.", "Feet flat, knees a little below the hips.", "Let yourself move: small rocks and circles are the point."],
+        "pl": ["Zamień krzesło na piłkę rehabilitacyjną.", "Stopy płasko, kolana trochę niżej niż biodra.", "Pozwól sobie na ruch: lekkie bujanie i krążenie to cały sens."]
+      }
+    },
+    {
+      "id": "band_lateral_raise",
+      "category": "neck",
+      "daily": true,
+      "minutes": 2,
+      "equipment": ["loop_band|tube_band"],
+      "band": { "level": 1 },
+      "place": "standing",
+      "evidence": "andersen2011",
+      "name": { "en": "Lateral raise with a band", "pl": "Unoszenie ramion bokiem z gumą" },
+      "dose": { "en": "2 minutes: sets of 10–15, rest a few seconds between", "pl": "2 minuty: serie po 10–15, kilka sekund przerwy między nimi" },
+      "reps": 12,
+      "cues": {
+        "en": ["Stand on the middle of the band, ends in your hands.", "Raise your arms out to the sides up to shoulder height, elbows slightly bent.", "Lower slowly, over 2–3 seconds."],
+        "pl": ["Stań na środku gumy, końce w dłoniach.", "Unoś ramiona bokiem do wysokości barków, łokcie lekko ugięte.", "Opuszczaj powoli, przez 2–3 sekundy."]
+      }
+    },
+    {
+      "id": "band_face_pull",
+      "category": "neck",
+      "minutes": 2,
+      "equipment": ["loop_band|tube_band", "door_anchor"],
+      "band": { "level": 1 },
+      "place": "standing",
+      "name": { "en": "Face pull", "pl": "Przyciąganie gumy do twarzy" },
+      "dose": { "en": "2 sets of 15, pause 1 s at the end", "pl": "2 serie po 15, pauza 1 s na końcu ruchu" },
+      "reps": 15,
+      "cues": {
+        "en": ["Anchor the band in the door at face height.", "Pull towards your face, elbows high and wide.", "Squeeze the shoulder blades together, then return slowly."],
+        "pl": ["Zaczep gumę w drzwiach na wysokości twarzy.", "Ciągnij do twarzy, łokcie wysoko i szeroko.", "Ściągnij łopatki, potem wracaj powoli."]
+      }
+    },
+    {
+      "id": "band_pull_apart",
+      "category": "neck",
+      "minutes": 1,
+      "equipment": ["loop_band|tube_band"],
+      "band": { "level": 1 },
+      "place": "standing",
+      "name": { "en": "Band pull-apart", "pl": "Rozciąganie gumy przed sobą" },
+      "dose": { "en": "2 sets of 15", "pl": "2 serie po 15" },
+      "reps": 15,
+      "cues": {
+        "en": ["Arms straight in front of you, band at shoulder width.", "Pull it apart towards your chest, squeezing the shoulder blades.", "Return slowly, keeping tension."],
+        "pl": ["Ramiona proste przed sobą, guma na szerokość barków.", "Rozciągnij ją do klatki, ściągając łopatki.", "Wracaj powoli, nie puszczając napięcia."]
+      }
+    },
+    {
+      "id": "band_row",
+      "category": "neck",
+      "minutes": 2,
+      "equipment": ["loop_band|tube_band", "door_anchor"],
+      "band": { "level": 2 },
+      "place": "standing",
+      "name": { "en": "Standing row", "pl": "Wiosłowanie z gumą w drzwiach" },
+      "dose": { "en": "2 sets of 12", "pl": "2 serie po 12" },
+      "reps": 12,
+      "cues": {
+        "en": ["Anchor the band in the door at waist height.", "Pull to your belly, elbows close to the body.", "Shoulders down and back; no shrugging."],
+        "pl": ["Zaczep gumę w drzwiach na wysokości pasa.", "Przyciągaj do brzucha, łokcie blisko tułowia.", "Barki w dół i do tyłu, nie podciągaj ich do uszu."]
+      }
+    },
+    {
+      "id": "chin_tuck",
+      "category": "neck",
+      "minutes": 1,
+      "equipment": [],
+      "place": "desk",
+      "name": { "en": "Chin tucks", "pl": "Cofanie brody" },
+      "dose": { "en": "10 times, hold 3 s", "pl": "10 razy, przytrzymaj 3 s" },
+      "cues": {
+        "en": ["Sit tall and look straight ahead.", "Slide your chin straight back (a double chin), without tipping your head.", "Hold 3 seconds, relax."],
+        "pl": ["Usiądź wysoko, patrz przed siebie.", "Cofnij brodę poziomo do tyłu (podwójny podbródek), nie pochylając głowy.", "Przytrzymaj 3 sekundy, rozluźnij."]
+      }
+    },
+    {
+      "id": "wall_slide",
+      "category": "neck",
+      "minutes": 1,
+      "equipment": [],
+      "place": "standing",
+      "name": { "en": "Wall slides", "pl": "Ślizgi ramion po ścianie" },
+      "dose": { "en": "10 slow slides", "pl": "10 powolnych powtórzeń" },
+      "cues": {
+        "en": ["Back and head against a wall, arms in a W shape.", "Slide the arms up into a Y, keeping them near the wall.", "Come back down to the W slowly."],
+        "pl": ["Plecy i głowa przy ścianie, ramiona w kształcie litery W.", "Przesuwaj ręce w górę do litery Y, blisko ściany.", "Wracaj powoli do W."]
+      }
+    },
+    {
+      "id": "pushups_handles",
+      "category": "snack",
+      "minutes": 1,
+      "equipment": ["pushup_handles"],
+      "place": "floor",
+      "name": { "en": "Push-ups on handles", "pl": "Pompki na uchwytach" },
+      "dose": { "en": "2 sets, stop 2 reps short of failure", "pl": "2 serie, zostaw 2 powtórzenia w zapasie" },
+      "cues": {
+        "en": ["Body in one line from head to heels.", "Lower under control, push back up.", "Easier: on your knees, or against the desk."],
+        "pl": ["Ciało w jednej linii od głowy do pięt.", "Opuszczaj się kontrolowanie, wypchnij w górę.", "Łatwiej: na kolanach albo o blat biurka."]
+      }
+    },
+    {
+      "id": "desk_pushups",
+      "category": "snack",
+      "minutes": 1,
+      "equipment": [],
+      "place": "standing",
+      "name": { "en": "Desk push-ups", "pl": "Pompki o biurko" },
+      "dose": { "en": "2 sets of 12", "pl": "2 serie po 12" },
+      "reps": 12,
+      "cues": {
+        "en": ["Hands on the edge of a steady desk, body straight.", "Lower your chest to the edge, push away.", "Check the desk will not roll or tip."],
+        "pl": ["Dłonie na krawędzi stabilnego biurka, ciało proste.", "Opuść klatkę do krawędzi, odepchnij się.", "Upewnij się, że biurko nie odjedzie ani się nie przechyli."]
+      }
+    },
+    {
+      "id": "squats_fast",
+      "category": "snack",
+      "minutes": 1,
+      "equipment": [],
+      "place": "standing",
+      "evidence": "stamatakis2022",
+      "name": { "en": "Brisk squats", "pl": "Przysiady w szybszym tempie" },
+      "dose": { "en": "20 squats, the last 10 brisk", "pl": "20 przysiadów, ostatnie 10 szybciej" },
+      "reps": 20,
+      "cues": {
+        "en": ["Feet a little wider than hips.", "Hips back, knees follow the toes.", "Get a little out of breath; that is the point."],
+        "pl": ["Stopy trochę szerzej niż biodra.", "Biodra do tyłu, kolana w linii palców stóp.", "Masz się lekko zasapać, o to chodzi."]
+      }
+    },
+    {
+      "id": "stairs",
+      "category": "snack",
+      "minutes": 2,
+      "equipment": ["stairs"],
+      "place": "standing",
+      "evidence": "stamatakis2022",
+      "name": { "en": "Brisk stairs", "pl": "Szybko po schodach" },
+      "dose": { "en": "1–2 minutes up and down", "pl": "1–2 minuty w górę i w dół" },
+      "cues": {
+        "en": ["Go up briskly, hold the rail.", "Down at an easy pace.", "Repeat until you are breathing harder."],
+        "pl": ["W górę żwawo, trzymaj się poręczy.", "W dół spokojnie.", "Powtarzaj, aż przyspieszy Ci oddech."]
+      }
+    },
+    {
+      "id": "mini_band_walk",
+      "category": "snack",
+      "minutes": 1,
+      "equipment": ["mini_band"],
+      "band": { "level": 1, "type": "mini" },
+      "place": "standing",
+      "name": { "en": "Side steps with a mini band", "pl": "Chód bokiem z mini gumą" },
+      "dose": { "en": "10 steps each way, twice", "pl": "10 kroków w każdą stronę, 2 razy" },
+      "reps": 10,
+      "cues": {
+        "en": ["Mini band just above the knees, slight squat.", "Step sideways, keeping tension in the band.", "Knees push out, not in."],
+        "pl": ["Mini guma tuż nad kolanami, lekki przysiad.", "Rób kroki w bok, nie puszczając napięcia gumy.", "Kolana wypychaj na zewnątrz."]
+      }
+    },
+    {
+      "id": "glute_bridge",
+      "category": "snack",
+      "minutes": 2,
+      "equipment": ["mini_band", "mat"],
+      "band": { "level": 1, "type": "mini" },
+      "place": "floor",
+      "name": { "en": "Glute bridge with a mini band", "pl": "Unoszenie bioder z mini gumą" },
+      "dose": { "en": "2 sets of 15, pause 2 s at the top", "pl": "2 serie po 15, pauza 2 s u góry" },
+      "reps": 15,
+      "cues": {
+        "en": ["Lie on your back, knees bent, band above the knees.", "Lift the hips, pushing the knees apart.", "Hold 2 seconds, lower slowly."],
+        "pl": ["Połóż się na plecach, kolana ugięte, guma nad kolanami.", "Unieś biodra, rozpychając kolana na boki.", "Przytrzymaj 2 sekundy, opuść powoli."]
+      }
+    },
+    {
+      "id": "ball_thoracic",
+      "category": "mobility",
+      "minutes": 3,
+      "equipment": ["rehab_ball"],
+      "place": "floor",
+      "name": { "en": "Upper back over the ball", "pl": "Otwieranie pleców na piłce" },
+      "dose": { "en": "3 minutes", "pl": "3 minuty" },
+      "cues": {
+        "en": ["Lie with your shoulder blades on the ball, hands behind your head.", "Lean back over the ball slowly, 5 breaths.", "Roll a little and repeat; keep it comfortable."],
+        "pl": ["Połóż się łopatkami na piłce, ręce za głową.", "Powoli odchyl się nad piłką, 5 oddechów.", "Przetocz się kawałek i powtórz; bez bólu."]
+      }
+    },
+    {
+      "id": "massage_ball_back",
+      "category": "mobility",
+      "minutes": 3,
+      "equipment": ["massage_ball"],
+      "place": "standing",
+      "name": { "en": "Massage ball against the wall", "pl": "Rolowanie pleców kulą o ścianę" },
+      "dose": { "en": "1–2 minutes each side", "pl": "1–2 minuty na stronę" },
+      "cues": {
+        "en": ["Ball between the wall and your upper back, next to the shoulder blade.", "Never on the spine itself.", "Roll slowly; on a tender spot, stay for 3 breaths."],
+        "pl": ["Kula między ścianą a górną częścią pleców, obok łopatki.", "Nigdy na samym kręgosłupie.", "Roluj powoli; na tkliwym miejscu zatrzymaj się na 3 oddechy."]
+      }
+    },
+    {
+      "id": "massage_ball_feet",
+      "category": "mobility",
+      "minutes": 2,
+      "equipment": ["massage_ball"],
+      "place": "desk",
+      "name": { "en": "Roll your feet", "pl": "Rolowanie stóp na kuli" },
+      "dose": { "en": "1 minute each foot", "pl": "1 minuta na stopę" },
+      "cues": {
+        "en": ["Ball under one foot, sitting or standing.", "Roll from heel to toes with gentle pressure.", "Switch feet."],
+        "pl": ["Kula pod jedną stopą, na siedząco albo na stojąco.", "Roluj od pięty do palców, z lekkim naciskiem.", "Zmień stopę."]
+      }
+    },
+    {
+      "id": "doorway_stretch",
+      "category": "mobility",
+      "minutes": 2,
+      "equipment": [],
+      "place": "standing",
+      "name": { "en": "Doorway chest stretch", "pl": "Rozciąganie klatki we framudze" },
+      "dose": { "en": "30 s, twice", "pl": "30 s, 2 razy" },
+      "cues": {
+        "en": ["Forearms on the door frame, elbows at shoulder height.", "Step forward until you feel the stretch across the chest.", "Breathe calmly, do not force it."],
+        "pl": ["Przedramiona na framudze, łokcie na wysokości barków.", "Zrób krok do przodu, aż poczujesz rozciąganie klatki.", "Oddychaj spokojnie, nie na siłę."]
+      }
+    },
+    {
+      "id": "hip_flexor_stretch",
+      "category": "mobility",
+      "minutes": 2,
+      "equipment": ["mat"],
+      "place": "floor",
+      "name": { "en": "Kneeling hip stretch", "pl": "Rozciąganie bioder w klęku" },
+      "dose": { "en": "30 s each side", "pl": "30 s na stronę" },
+      "cues": {
+        "en": ["Kneel on one knee on the mat, other foot in front.", "Tuck the pelvis under, then shift the hips forward.", "You should feel it at the front of the back hip."],
+        "pl": ["Klęknij na jedno kolano na macie, druga stopa z przodu.", "Podwiń miednicę, potem przesuń biodra do przodu.", "Czujesz to z przodu biodra nogi zakrocznej."]
+      }
+    },
+    {
+      "id": "cat_cow",
+      "category": "mobility",
+      "minutes": 2,
+      "equipment": ["mat"],
+      "place": "floor",
+      "name": { "en": "Cat and cow", "pl": "Koci grzbiet" },
+      "dose": { "en": "8 slow rounds", "pl": "8 powolnych powtórzeń" },
+      "cues": {
+        "en": ["On all fours, hands under the shoulders.", "Breathing out, round the back; breathing in, arch it.", "Move slowly, one vertebra at a time."],
+        "pl": ["Na czworakach, dłonie pod barkami.", "Na wydechu zaokrąglij plecy, na wdechu wygnij je.", "Ruszaj się powoli, kręg po kręgu."]
+      }
+    },
+    {
+      "id": "seated_twist",
+      "category": "mobility",
+      "minutes": 1,
+      "equipment": [],
+      "place": "desk",
+      "name": { "en": "Seated twist", "pl": "Skręt tułowia na krześle" },
+      "dose": { "en": "3 breaths each side, twice", "pl": "3 oddechy na stronę, 2 razy" },
+      "cues": {
+        "en": ["Sit tall, feet flat.", "Turn your chest to one side, a hand on the backrest.", "Grow taller on each breath in, turn a bit more on each breath out."],
+        "pl": ["Usiądź wysoko, stopy płasko.", "Obróć klatkę w bok, dłoń na oparciu.", "Na wdechu się wydłużaj, na wydechu obracaj trochę dalej."]
+      }
+    },
+    {
+      "id": "cyclic_sighing",
+      "category": "calm",
+      "minutes": 5,
+      "equipment": [],
+      "place": "desk",
+      "evidence": "balban2023",
+      "name": { "en": "Cyclic sighing", "pl": "Oddech z wydłużonym wydechem" },
+      "dose": { "en": "5 minutes", "pl": "5 minut" },
+      "cues": {
+        "en": ["Breathe in through the nose, then take a second short breath on top.", "Breathe out slowly and fully through the mouth.", "Keep going calmly for 5 minutes; the out-breath is the longest part."],
+        "pl": ["Wdech nosem, a na nim drugi, krótki wdech dopełniający.", "Powolny, pełny wydech ustami.", "Powtarzaj spokojnie przez 5 minut; wydech jest najdłuższy."]
+      }
+    },
+    {
+      "id": "music_pause",
+      "category": "calm",
+      "minutes": 5,
+      "equipment": [],
+      "place": "desk",
+      "name": { "en": "Five minutes with music", "pl": "5 minut z muzyką" },
+      "dose": { "en": "5 minutes", "pl": "5 minut" },
+      "cues": {
+        "en": ["Headphones on, a favourite album or ASMR.", "Eyes closed, lean back.", "When thoughts drift to work, come back to the sound."],
+        "pl": ["Słuchawki, ulubiony album albo ASMR.", "Zamknij oczy, odchyl się.", "Gdy myśli wracają do pracy, wróć uwagą do dźwięku."]
+      }
+    },
+    {
+      "id": "look_far",
+      "category": "calm",
+      "minutes": 2,
+      "equipment": [],
+      "place": "desk",
+      "name": { "en": "Look into the distance", "pl": "Popatrz w dal" },
+      "dose": { "en": "2 minutes", "pl": "2 minuty" },
+      "cues": {
+        "en": ["Go to a window and look at something far away.", "Let your eyes and shoulders soften.", "Slow breaths, nothing else to do."],
+        "pl": ["Podejdź do okna i patrz na coś daleko.", "Rozluźnij oczy i barki.", "Spokojne oddechy, nic więcej."]
+      }
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "ck2nb.breather",
+  "name": "Breather",
+  "version": "0.1.0",
+  "author": "ck2nb",
+  "license": "MIT",
+  "homepage": "https://github.com/slothck/omarchy-breather",
+  "description": "Gentle active breaks: a ring on the bar fills while you work, and at a lull in your typing a small card offers one short exercise chosen for the equipment you have.",
+  "kinds": [
+    "service",
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "service": "Service.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Breather",
+    "description": "Fills while you work; offers a short exercise when a break is due",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
