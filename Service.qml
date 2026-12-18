@@ -48,6 +48,7 @@ Item {
   property var settings: Model.defaultSettings()
   property var store: Model.defaultState()
   property var library: ({ version: 1, evidence: {}, exercises: [] })
+  property var pictograms: ({})
   property bool ready: false
 
   property real nowMs: Date.now()
@@ -111,6 +112,7 @@ Item {
   }
 
   readonly property var currentExercise: exerciseById(currentId)
+  readonly property var currentPictogram: currentId !== "" && pictograms[currentId] ? pictograms[currentId] : null
   readonly property var currentBand: currentExercise ? Model.resolveBand(currentExercise, settings, store) : null
   readonly property int currentReps: currentExercise ? Model.repsFor(currentExercise, store) : 0
   readonly property var currentEvidence: currentExercise && currentExercise.evidence && library.evidence
@@ -145,6 +147,13 @@ Item {
   FileView {
     id: libraryFile
     path: root.libraryPath
+    blockLoading: true
+    printErrors: false
+  }
+
+  FileView {
+    id: pictogramFile
+    path: root.libraryPath.replace(/exercises\.json$/, "pictograms.json")
     blockLoading: true
     printErrors: false
   }
@@ -195,6 +204,8 @@ Item {
     var lib = parse(libraryFile.text())
     if (lib && Array.isArray(lib.exercises)) library = lib
     else console.warn("breather: could not read exercises.json")
+    var pics = parse(pictogramFile.text())
+    if (pics && pics.pictograms && typeof pics.pictograms === "object") pictograms = pics.pictograms
 
     if (!readSettings()) saveSettings()
 

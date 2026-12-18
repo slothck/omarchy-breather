@@ -241,5 +241,42 @@ test("watch: devices from kdeconnect-cli, the chosen one when reachable", () => 
   eq(M.chooseDevice([], ""), null)
 })
 
+test("pictograms: one for every exercise, every pose inside the frame", () => {
+  const pics = JSON.parse(fs.readFileSync(path.join(root, "pictograms.json"), "utf8")).pictograms
+  const ids = library.exercises.map(e => e.id)
+  eq(Object.keys(pics).filter(id => !ids.includes(id)), [])
+  eq(ids.filter(id => !pics[id]), [])
+  for (const id of ids) {
+    const spec = pics[id]
+    const zoom = spec.zoom ? spec.zoom.scale : 1
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+      const pose = M.pictogramPose(spec, t)
+      assert(pose, id)
+      for (const [name, p] of Object.entries(pose.joints)) {
+        assert(Number.isFinite(p[0]) && Number.isFinite(p[1]), id + " " + name + " not a number")
+        // What is drawn must land on the canvas (zoom changes the frame).
+        if (zoom === 1) assert(p[0] >= 0 && p[0] <= 120 && p[1] >= 0 && p[1] <= 98, id + " " + name + " off canvas at t " + t + ": " + p)
+      }
+      const h = pose.joints.head
+      if (zoom === 1) assert(h[1] - M.PICTO.headR >= 0, id + " head cut off at t " + t)
+    }
+  }
+})
+
+test("pictograms: limbs keep their length and planted feet stay put", () => {
+  const leg = M.solveLimb([60, 55], [64, 88], 19, 19, 1)
+  const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
+  assert(Math.abs(d([60, 55], leg.mid) - 19) < 1e-6 && Math.abs(d(leg.mid, leg.end) - 19) < 1e-6)
+  assert(leg.mid[0] > 62, "bend +1 puts the knee forward")
+  const spec = { view: "side", frames: [
+    { pelvis: [60, 55], legs: [[60, 93, 1], [60, 93, 1]] },
+    { pelvis: [50, 73], trunk: 40, legs: [[60, 93, 1], [60, 93, 1]] }] }
+  for (const t of [0, 0.3, 0.7, 1]) {
+    const a = M.pictogramPose(spec, t).joints.ankle1
+    assert(Math.abs(a[0] - 60) < 0.05 && Math.abs(a[1] - 93) < 0.05, "ankle moved at t " + t)
+  }
+  eq(M.pictogramPose({ frames: [] }, 0), null)
+})
+
 if (failures) { console.log(failures + " failed"); process.exit(1) }
 console.log("all passed")

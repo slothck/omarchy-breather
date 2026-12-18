@@ -42,6 +42,8 @@ BarWidget {
 
   property bool popupOpen: false
   property bool statusRequested: false
+  // Previews draw the pictogram at a fixed moment; 0 means animate.
+  property real previewT: 0
   onPopupOpenChanged: if (popupOpen && hasService && service.watchOn) service.refreshPhones()
   property real suppressedUntil: 0
   property string cardNote: ""

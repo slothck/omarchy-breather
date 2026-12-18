@@ -604,6 +604,213 @@ function resolveLink(link, home) {
   return "file://" + encodeURI(path)
 }
 
+// ------------------------------------------------------------ pictograms
+//
+// A pictogram is a stick figure on a 120 x 100 canvas (floor at y 94), drawn
+// from data in pictograms.json and moved from a start pose to an end pose.
+// A pose gives the pelvis, the lean of the trunk and head, and each arm and
+// leg either as a target for the hand or ankle (planted feet stay planted
+// while the body moves), as segment angles (an arm sweeping out), or through
+// a fixed elbow or knee. Side view faces right: index 0 is the far limb.
+// Front view: index 0 is on the viewer's left.
+
+var PICTO = {
+  width: 120, height: 100, floorY: 94,
+  trunk: 30, shoulderAt: 26, headDist: 8.5, headR: 6.5,
+  upperArm: 15, foreArm: 14, thigh: 19, shin: 19, foot: 5,
+  shoulderHalf: 9, hipHalf: 5
+}
+
+function lerp(a, b, t) { return a + (b - a) * t }
+function lerpPt(a, b, t) { return [lerp(a[0], b[0], t), lerp(a[1], b[1], t)] }
+function addPt(a, v, k) { return [a[0] + v[0] * k, a[1] + v[1] * k] }
+// Trunk and head: 0 is straight up, positive leans forward (side view) or to
+// the viewer's right (front view). Limbs: 0 is straight down, positive
+// forward (side view) or outward (front view).
+function dirUp(deg) { var r = deg * Math.PI / 180; return [Math.sin(r), -Math.cos(r)] }
+function dirDown(deg) { var r = deg * Math.PI / 180; return [Math.sin(r), Math.cos(r)] }
+
+function limbForm(limb) {
+  if (Array.isArray(limb)) return "target"
+  if (isObject(limb) && Array.isArray(limb.via)) return "via"
+  return "deg"
+}
+
+// Two segments from root towards target. bend +1 puts the middle joint on
+// the forward side in side view (knees forward) and outward in front view;
+// -1 the other way; 0 keeps the limb straight, shortened to fit.
+function solveLimb(root, target, a, b, bend) {
+  var dx = target[0] - root[0], dy = target[1] - root[1]
+  var d = Math.sqrt(dx * dx + dy * dy)
+  if (d < 1e-6) return { mid: [root[0], root[1] + a], end: [root[0], root[1] + a + b] }
+  var u = [dx / d, dy / d]
+  if (bend === 0) return { mid: addPt(root, u, d * a / (a + b)), end: target }
+  var reach = Math.min(Math.max(d, Math.abs(a - b) + 0.01), (a + b) * 0.999)
+  var cosA = (a * a + reach * reach - b * b) / (2 * a * reach)
+  var alpha = Math.acos(Math.max(-1, Math.min(1, cosA)))
+  var best = null
+  for (var k = -1; k <= 1; k += 2) {
+    var c = Math.cos(alpha * k), sn = Math.sin(alpha * k)
+    var v = [u[0] * c - u[1] * sn, u[0] * sn + u[1] * c]
+    var cross = u[0] * v[1] - u[1] * v[0]
+    if ((bend > 0 && cross < 0) || (bend < 0 && cross > 0)) best = v
+  }
+  var mid = addPt(root, best, a)
+  return { mid: mid, end: d > reach ? addPt(root, u, reach) : target }
+}
+
+function limbPoints(limb, root, a, b, mirror, flip) {
+  var form = limbForm(limb)
+  if (form === "target") return solveLimb(root, [limb[0], limb[1]], a, b, (limb[2] || 0) * flip)
+  if (form === "via") return { mid: [limb.via[0], limb.via[1]], end: [limb.to[0], limb.to[1]] }
+  var deg = Array.isArray(limb && limb.deg) ? limb.deg : [0, 0]
+  var len = Array.isArray(limb && limb.len) ? limb.len : [1, 1]
+  var d1 = dirDown(deg[0]), d2 = dirDown(deg[1])
+  if (mirror) { d1[0] = -d1[0]; d2[0] = -d2[0] }
+  var mid = addPt(root, d1, a * len[0])
+  return { mid: mid, end: addPt(mid, d2, b * len[1]) }
+}
+
+function mixLimb(la, lb, t) {
+  var fa = limbForm(la), fb = limbForm(lb)
+  if (fa !== fb) return null
+  if (fa === "target") return [lerp(la[0], lb[0], t), lerp(la[1], lb[1], t), t < 0.5 ? (la[2] || 0) : (lb[2] || 0)]
+  if (fa === "via") return { via: lerpPt(la.via, lb.via, t), to: lerpPt(la.to, lb.to, t) }
+  var da = la && la.deg || [0, 0], db = lb && lb.deg || [0, 0]
+  var na = la && la.len || [1, 1], nb = lb && lb.len || [1, 1]
+  return { deg: [lerp(da[0], db[0], t), lerp(da[1], db[1], t)], len: [lerp(na[0], nb[0], t), lerp(na[1], nb[1], t)] }
+}
+
+function num(v, fallback) { return typeof v === "number" && isFinite(v) ? v : fallback }
+
+// The joints of one frame, with limbs already mixed where they can be.
+function frameJoints(f, view) {
+  var front = view === "front"
+  var P = f.pelvis
+  var td = dirUp(f.trunk)
+  var right = [-td[1], td[0]]
+  var neck = addPt(P, td, PICTO.trunk)
+  var sc = addPt(P, td, PICTO.shoulderAt)
+  var head = addPt(neck, dirUp(f.head), PICTO.headDist)
+  var j = { pelvis: P, neck: neck, head: head }
+  var sw = PICTO.shoulderHalf * f.shoulderScale
+  for (var i = 0; i < 2; i++) {
+    var side = i === 0 ? -1 : 1
+    var flip = front && i === 0 ? -1 : 1
+    var shoulder = front ? addPt(sc, right, side * sw) : sc
+    var hip = front ? addPt(P, right, side * PICTO.hipHalf) : P
+    var arm = limbPoints(f.arms[i], shoulder, PICTO.upperArm, PICTO.foreArm, front && i === 0, flip)
+    var leg = limbPoints(f.legs[i], hip, PICTO.thigh, PICTO.shin, front && i === 0, flip)
+    j["shoulder" + i] = shoulder; j["elbow" + i] = arm.mid; j["hand" + i] = arm.end
+    j["hip" + i] = hip; j["knee" + i] = leg.mid; j["ankle" + i] = leg.end
+    j["toe" + i] = front ? leg.end : addPt(leg.end, dirDown(f.feet[i]), PICTO.foot)
+  }
+  return j
+}
+
+function normalFrame(raw) {
+  var f = isObject(raw) ? raw : {}
+  var trunk = num(f.trunk, 0)
+  return {
+    pelvis: Array.isArray(f.pelvis) ? f.pelvis : [60, 55],
+    trunk: trunk,
+    head: num(f.head, trunk),
+    face: typeof f.face === "number" ? f.face : null,
+    curve: num(f.curve, 0),
+    shoulderScale: num(f.shoulderScale, 1),
+    arms: Array.isArray(f.arms) ? f.arms : [{ deg: [4, 4] }, { deg: [4, 4] }],
+    legs: Array.isArray(f.legs) ? f.legs : [{ deg: [2, 2] }, { deg: [2, 2] }],
+    feet: Array.isArray(f.feet) ? f.feet : [90, 90]
+  }
+}
+
+// The figure at t (0 = start pose, 1 = end pose): joints, head, nose and
+// spine curve, and the props with their points resolved.
+function pictogramPose(spec, t) {
+  if (!isObject(spec) || !Array.isArray(spec.frames) || spec.frames.length === 0) return null
+  var view = spec.view === "front" ? "front" : "side"
+  var a = normalFrame(spec.frames[0])
+  var b = normalFrame(spec.frames[spec.frames.length - 1])
+  t = Math.max(0, Math.min(1, num(t, 0)))
+  var f = {
+    pelvis: lerpPt(a.pelvis, b.pelvis, t), trunk: lerp(a.trunk, b.trunk, t), head: lerp(a.head, b.head, t),
+    curve: lerp(a.curve, b.curve, t), shoulderScale: lerp(a.shoulderScale, b.shoulderScale, t),
+    feet: [lerp(a.feet[0], b.feet[0], t), lerp(a.feet[1], b.feet[1], t)], arms: [], legs: []
+  }
+  var limbs = ["arms", "legs"]
+  var fallback = null
+  for (var li = 0; li < 2; li++)
+    for (var i = 0; i < 2; i++) {
+      var mixed = mixLimb(a[limbs[li]][i], b[limbs[li]][i], t)
+      if (mixed === null) fallback = fallback || []
+      f[limbs[li]].push(mixed)
+    }
+  var joints
+  if (fallback) {
+    // Limbs given differently in the two poses: move their points straight.
+    var ja = frameJoints(a, view), jb = frameJoints(b, view)
+    for (var li2 = 0; li2 < 2; li2++)
+      for (var i2 = 0; i2 < 2; i2++) if (f[limbs[li2]][i2] === null) f[limbs[li2]][i2] = a[limbs[li2]][i2]
+    joints = frameJoints(f, view)
+    var names = ["elbow", "hand", "knee", "ankle", "toe"]
+    for (var li3 = 0; li3 < 2; li3++)
+      for (var i3 = 0; i3 < 2; i3++) {
+        if (mixLimb(a[limbs[li3]][i3], b[limbs[li3]][i3], 0) !== null) continue
+        var group = li3 === 0 ? ["elbow", "hand"] : ["knee", "ankle", "toe"]
+        for (var n = 0; n < group.length; n++) {
+          var key = group[n] + i3
+          joints[key] = lerpPt(ja[key], jb[key], t)
+        }
+      }
+  } else {
+    joints = frameJoints(f, view)
+  }
+  var faceA = a.face, faceB = b.face
+  var face = faceA === null && faceB === null ? null : lerp(faceA === null ? 90 : faceA, faceB === null ? 90 : faceB, t)
+  return {
+    view: view, joints: joints, curve: f.curve, headR: PICTO.headR,
+    face: view === "side" ? (face === null ? f.head + 90 : face) : null,
+    props: resolveProps(spec.props, joints, t)
+  }
+}
+
+function resolveRef(ref, joints) {
+  if (typeof ref === "string") return joints[ref] ? joints[ref] : null
+  if (Array.isArray(ref) && ref.length >= 2 && isFinite(ref[0]) && isFinite(ref[1])) return [Number(ref[0]), Number(ref[1])]
+  return null
+}
+
+var PROP_TYPES = ["line", "band", "ball", "disc", "loop", "headphones", "breath", "gaze", "note"]
+
+function resolveProps(raw, joints, t) {
+  var out = []
+  if (!Array.isArray(raw)) return out
+  for (var i = 0; i < raw.length && i < 40; i++) {
+    var p = raw[i]
+    if (!isObject(p) || PROP_TYPES.indexOf(p.type) === -1) continue
+    var r = { type: p.type, front: p.front === true, width: num(p.width, 0), opacity: 1, accent: p.accent === true || p.type === "band" || p.type === "loop" }
+    if (p.show === "end") r.opacity = t
+    else if (p.show === "start") r.opacity = 1 - t
+    var pts = Array.isArray(p.points) ? p.points : []
+    var ptsEnd = Array.isArray(p.pointsEnd) && p.pointsEnd.length === pts.length ? p.pointsEnd : null
+    r.points = []
+    for (var k = 0; k < pts.length && k < 40; k++) {
+      var pa = resolveRef(pts[k], joints)
+      if (!pa) continue
+      var pb = ptsEnd ? resolveRef(ptsEnd[k], joints) : null
+      r.points.push(pb ? lerpPt(pa, pb, t) : pa)
+    }
+    var at = resolveRef(p.at, joints)
+    var atEnd = resolveRef(p.atEnd, joints)
+    r.at = at ? (atEnd ? lerpPt(at, atEnd, t) : at) : null
+    r.r = num(p.r, 4)
+    r.w = num(p.w, 30)
+    r.h = num(p.h, 5)
+    out.push(r)
+  }
+  return out
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     CATEGORIES: CATEGORIES, EQUIPMENT: EQUIPMENT, dayKey: dayKey,
@@ -613,7 +820,8 @@ if (typeof module !== "undefined") {
     pickExercise: pickExercise, resolveBand: resolveBand, repsFor: repsFor,
     makeHarder: makeHarder, resumeSession: resumeSession, isVideoApp: isVideoApp, record: record,
     markSeen: markSeen, shouldBuzz: shouldBuzz, inQuietHours: inQuietHours,
-    parseDevices: parseDevices, chooseDevice: chooseDevice, addWater: addWater, minutesWithoutWater: minutesWithoutWater, waterDue: waterDue, disable: disable, stats: stats,
+    parseDevices: parseDevices, chooseDevice: chooseDevice,
+    PICTO: PICTO, pictogramPose: pictogramPose, solveLimb: solveLimb, addWater: addWater, minutesWithoutWater: minutesWithoutWater, waterDue: waterDue, disable: disable, stats: stats,
     localized: localized, localizedList: localizedList, resolveLink: resolveLink
   }
 }

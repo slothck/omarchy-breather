@@ -3,7 +3,8 @@
 # without touching the running shell or putting a window on screen. It reads
 # your Breather settings; set XDG_CONFIG_HOME to use others, and
 # OMARCHY_LANGUAGE_FILE to a file holding a language code to pick a language,
-# and BREATHER_WATER_DUE=1 to show the reminder to drink.
+# BREATHER_WATER_DUE=1 to show the reminder to drink, BREATHER_VIDEO=1 for a
+# playing video, and BREATHER_PICTOGRAM_T (0 to 1) for the pictogram's moment.
 #
 #   tests/preview-card.sh break band_lateral_raise out.png [note]
 #   tests/preview-card.sh status - out.png
@@ -38,6 +39,7 @@ ShellRoot {
   property int step: 0
 
   FileView { id: lib; path: "$plugin/exercises.json"; blockLoading: true }
+  FileView { id: pics; path: "$plugin/pictograms.json"; blockLoading: true }
   FileView { id: cfg; path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/breather/settings.json"; blockLoading: true; printErrors: false }
 
   QtObject {
@@ -51,6 +53,7 @@ ShellRoot {
     property string currentCategory: currentExercise ? currentExercise.category : ""
     property var currentBand: currentExercise ? Model.resolveBand(currentExercise, settings, store) : null
     property int currentReps: currentExercise ? Model.repsFor(currentExercise, store) : 0
+    property var currentPictogram: { try { return JSON.parse(pics.text()).pictograms[currentId] || null } catch (e) { return null } }
     property var currentEvidence: currentExercise && currentExercise.evidence ? library.evidence[currentExercise.evidence] : null
     property string currentLink: currentExercise && settings.links[currentExercise.id] ? "file:///x" : ""
     property var profile: Model.activeProfile(settings)
@@ -66,7 +69,7 @@ ShellRoot {
     property bool focusActive: false
     property bool resting: false
     property int restMinutes: 0
-    property bool videoPlaying: "$view" === "break"
+    property bool videoPlaying: "${BREATHER_VIDEO:-}" === "1"
     property bool due: false
     property bool cardOpen: "$view" === "break"
     property real nowMs: Date.now()
@@ -84,6 +87,7 @@ ShellRoot {
     property bool statusRequested: false
     property real suppressedUntil: 0
     property string lang: Commons.I18n.language
+    property real previewT: Number("${BREATHER_PICTOGRAM_T:-1}")
     property var categoryGlyphs: ({ move: "󰖃", neck: "󰙌", snack: "󰿗", mobility: "󱅼", calm: "󱅻" })
     property string glyph: "󰪢"
     property string statusText: strings.t("status.next").arg(23)

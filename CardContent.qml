@@ -111,16 +111,33 @@ Item {
       font.pixelSize: Style.font.bodySmall
     }
 
-    Column {
+    Row {
       width: parent.width
-      spacing: Style.spacing.sm
-      Repeater {
-        model: host.exercise ? Model.localizedList(host.exercise.cues, host.lang) : []
-        Label {
-          required property string modelData
-          required property int index
-          width: parent.width
-          text: (index + 1) + ".  " + modelData
+      spacing: Style.spacing.md
+
+      Pictogram {
+        id: pictogram
+        visible: !!spec
+        width: visible ? Style.space(112) : 0
+        height: implicitHeight * width / implicitWidth
+        spec: host.hasService ? content.service.currentPictogram : null
+        ink: Commons.Color.popups.text
+        accent: Commons.Color.accent
+        animate: !host.previewT
+        t: host.previewT || 0
+      }
+
+      Column {
+        width: parent.width - (pictogram.visible ? pictogram.width + parent.spacing : 0)
+        spacing: Style.spacing.sm
+        Repeater {
+          model: host.exercise ? Model.localizedList(host.exercise.cues, host.lang) : []
+          Label {
+            required property string modelData
+            required property int index
+            width: parent.width
+            text: (index + 1) + ".  " + modelData
+          }
         }
       }
     }

@@ -12,6 +12,9 @@ keyboard and never covers the screen: **Done**, **In 10 min** or **Skip**.
   <img src="docs/status.png" alt="Breather's status card with today's breaks and settings" width="420">
 </p>
 
+- Every exercise has a small moving pictogram: a stick figure in your theme's
+  colours going gently from the start position to the end one and back, with
+  the start left faintly behind it.
 - Work time counts only while you use the computer. Being away for 5 minutes
   counts as a break you took on your own, and the clock starts again.
 - Watching a video is screen time too. While a browser or video player is
@@ -36,6 +39,8 @@ keyboard and never covers the screen: **Done**, **In 10 min** or **Skip**.
   away. Off by default; see [Watch](#watch).
 - **Too easy** moves you to your next band, then adds repetitions.
   **Not for me** drops an exercise for good. **Another** swaps it.
+
+<img src="docs/pictograms.png" alt="Pictograms of a lateral raise, a face pull, a squat and the cat and cow, each at its start, middle and end" width="860">
 
 ## Why these exercises
 
@@ -154,12 +159,23 @@ omarchy-shell breather status
 ```bash
 node tests/model.test.js                         # the logic
 tests/preview-card.sh break band_face_pull out.png  # the card, offscreen
+tests/pictogram-sheet.sh out.png [ids...]        # pictograms at start, middle, end
 omarchy agent look plugin .                      # the ring on a strip of bar
 ```
 
 Exercises are data in `exercises.json`, in English and Polish; a new language
 is a new key in each `name`, `dose` and `cues`, plus a file in `i18n/`.
 New exercises and translations are welcome as pull requests.
+
+Pictograms are data too, in `pictograms.json`, one per exercise: a start and
+an end pose on a 120 × 100 canvas with the floor at y 94, and the props around
+the figure (`line`, `band`, `ball`, `disc`, `loop`, `headphones`, `breath`,
+`gaze`, `note`). A pose gives the `pelvis`, the lean of the `trunk` and
+`head` in degrees, and each of `arms` and `legs` as a target for the hand or
+ankle `[x, y, bend]` (planted feet stay put while the body moves), as angles
+`{ "deg": [upper, lower] }`, or through a fixed joint `{ "via": [x, y], "to":
+[x, y] }`. `BreatherModel.js` turns a pose into joints; `Pictogram.qml` draws
+them.
 
 ## Licence
 
