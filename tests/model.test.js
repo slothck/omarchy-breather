@@ -330,6 +330,14 @@ test("wind-down: due once an evening, after its time, until 5 in the morning", (
   const skipped = M.recordWindDown(M.defaultState(), "skipped", at(18, 22, 40))
   assert(!M.windDownDue(settings, skipped, at(18, 23, 0)) && !M.windingDown(settings, skipped, at(18, 23, 0)))
 
+  // Cleared: due again at its time, the snooze gone too.
+  const later = M.recordWindDown(M.defaultState(), "skipped", at(18, 20, 40))
+  later.session.windDownSnoozeUntilMs = at(18, 23, 0)
+  const cleared = M.clearWindDown(later, at(18, 20, 45))
+  eq(cleared.days["2026-12-18"].windDown, "")
+  assert(M.windDownDue(settings, cleared, at(18, 22, 30)), "due again after clearing")
+  eq(M.clearWindDown(M.defaultState(), at(18, 20, 45)).days, {})
+
   // It survives a save and load; switched off, never due.
   eq(M.normalizeState(JSON.parse(JSON.stringify(done))).days["2026-12-18"].windDown, "done")
   const off = M.normalizeSettings({ windDown: { enabled: false } })

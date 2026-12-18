@@ -164,7 +164,7 @@ omarchy-shell breather endFocus
 omarchy-shell breather rest       # taking a break; endRest to come back
 omarchy-shell breather water      # one glass of water
 omarchy-shell breather watchTest  # a test message to the phone
-omarchy-shell breather windDown   # the evening card now
+omarchy-shell breather windDown   # the evening card now; windDownReset forgets tonight's answer
 omarchy-shell breather done      # or snooze, skip, while a card is open
 omarchy-shell breather status
 ```

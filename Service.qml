@@ -515,6 +515,12 @@ Item {
     saveState()
   }
 
+  function windDownReset() {
+    windDownOpen = false
+    store = Model.clearWindDown(store, Date.now())
+    saveState()
+  }
+
   // ------------------------------------------------------------ watch
 
   function maybeBuzz() {
@@ -651,6 +657,7 @@ Item {
     function watchTest(): void { root.sendTest() }
     function endRest(): void { root.endRest() }
     function windDown(): void { if (!root.cardOpen) root.openWindDown() }
+    function windDownReset(): void { root.windDownReset() }
     function done(): void { if (root.cardOpen) root.done() }
     function snooze(): void { if (root.cardOpen) root.snooze() }
     function skip(): void { if (root.cardOpen) root.skip() }

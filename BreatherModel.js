@@ -616,6 +616,16 @@ function recordWindDown(state, result, now) {
   return next
 }
 
+// Forgets this evening's answer and any "later", so the card comes again at
+// its time: for a card answered by mistake or while trying it out.
+function clearWindDown(state, now) {
+  var next = copy(state)
+  var entry = next.days[eveningKey(now)]
+  if (entry) entry.windDown = ""
+  next.session.windDownSnoozeUntilMs = 0
+  return next
+}
+
 function disable(state, id) {
   var next = copy(state)
   if (next.disabled.indexOf(id) === -1) next.disabled.push(id)
@@ -1065,7 +1075,7 @@ if (typeof module !== "undefined") {
     markSeen: markSeen, shouldBuzz: shouldBuzz, inQuietHours: inQuietHours,
     parseDevices: parseDevices, chooseDevice: chooseDevice,
     windDownDue: windDownDue, windingDown: windingDown, windDownPassed: windDownPassed,
-    windDownResult: windDownResult, recordWindDown: recordWindDown, eveningKey: eveningKey,
+    windDownResult: windDownResult, recordWindDown: recordWindDown, clearWindDown: clearWindDown, eveningKey: eveningKey,
     PICTO: PICTO, pictogramPose: pictogramPose, solveLimb: solveLimb, pictogramPixels: pictogramPixels, addWater: addWater, minutesWithoutWater: minutesWithoutWater, waterDue: waterDue, disable: disable, stats: stats,
     localized: localized, localizedList: localizedList, resolveLink: resolveLink
   }
