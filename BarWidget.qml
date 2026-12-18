@@ -56,6 +56,7 @@ BarWidget {
   readonly property bool cardActive: hasService && service.cardOpen
   readonly property bool breakVisible: cardActive && onFocusedScreen && !underFullscreen
     && !(bar && bar.sessionLocked) && service.nowMs >= suppressedUntil
+  readonly property bool cardShown: popupOpen || breakVisible
   readonly property string view: cardActive && !statusRequested ? "break" : "status"
   readonly property bool waitingForLull: hasService && service.due && !service.cardOpen
 
@@ -145,7 +146,7 @@ BarWidget {
     anchorItem: root
     bar: root.bar
     owner: root
-    open: root.popupOpen || root.breakVisible
+    open: root.cardShown
     triggerMode: root.popupOpen ? "click" : "hover"
     contentWidth: popup.fittedContentWidth(Style.space(360))
     contentHeight: popup.fittedContentHeight(card.implicitHeight)

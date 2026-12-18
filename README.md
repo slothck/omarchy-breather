@@ -12,9 +12,10 @@ keyboard and never covers the screen: **Done**, **In 10 min** or **Skip**.
   <img src="docs/status.png" alt="Breather's status card with today's breaks and settings" width="420">
 </p>
 
-- Every exercise has a small moving pictogram: a stick figure in your theme's
-  colours going gently from the start position to the end one and back, with
-  the start left faintly behind it.
+- Every exercise has a small moving pictogram on a grid of square pixels,
+  like a little LED panel, in your theme's colours: the figure steps from the
+  start position to the end one and back while the card is on screen, and
+  takes on a new theme as soon as you switch.
 - Work time counts only while you use the computer. Being away for 5 minutes
   counts as a break you took on your own, and the clock starts again.
 - Watching a video is screen time too. While a browser or video player is
@@ -174,8 +175,11 @@ the figure (`line`, `band`, `ball`, `disc`, `loop`, `headphones`, `breath`,
 `head` in degrees, and each of `arms` and `legs` as a target for the hand or
 ankle `[x, y, bend]` (planted feet stay put while the body moves), as angles
 `{ "deg": [upper, lower] }`, or through a fixed joint `{ "via": [x, y], "to":
-[x, y] }`. `BreatherModel.js` turns a pose into joints; `Pictogram.qml` draws
-them.
+[x, y] }`. `BreatherModel.js` turns a pose into joints and lays them on the
+pixel grid; `Pictogram.qml` paints the pixels, each a whole number of screen
+pixels so they stay sharp. A frame is worked out once and kept, and the
+animation runs only while the card shows: about 1–2 % of one core while it
+moves, nothing otherwise.
 
 ## Licence
 

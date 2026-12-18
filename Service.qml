@@ -49,6 +49,9 @@ Item {
   property var store: Model.defaultState()
   property var library: ({ version: 1, evidence: {}, exercises: [] })
   property var pictograms: ({})
+  // The theme's highlight colour (Omarchy's icon_mark, else its magenta),
+  // for the bands in the pictograms; empty when the theme has neither.
+  property string markColor: ""
   property bool ready: false
 
   property real nowMs: Date.now()
@@ -192,6 +195,31 @@ Item {
       root.dnd = !!(q && q.dnd === true)
     }
     onLoadFailed: root.dnd = false
+  }
+
+  FileView {
+    id: themeColors
+    path: root.home + "/.local/state/omarchy/current/theme/colors.toml"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: root.markColor = root.themeMark(text())
+    onLoadFailed: root.markColor = ""
+  }
+
+  // A theme switch replaces the file; the accent changing is the sign.
+  Connections {
+    target: Color
+    function onAccentChanged() { themeColors.reload() }
+  }
+
+  function themeMark(text) {
+    var keys = ["icon_mark", "color5"]
+    for (var i = 0; i < keys.length; i++) {
+      var m = new RegExp("^\\s*" + keys[i] + "\\s*=\\s*[\"']?(#[0-9a-fA-F]{6})", "m").exec(String(text || ""))
+      if (m) return m[1]
+    }
+    return ""
   }
 
   function readSettings() {

@@ -278,5 +278,26 @@ test("pictograms: limbs keep their length and planted feet stay put", () => {
   eq(M.pictogramPose({ frames: [] }, 0), null)
 })
 
+test("pixels: every pictogram lights cells on the grid, bands in the highlight", () => {
+  const pics = JSON.parse(fs.readFileSync(path.join(root, "pictograms.json"), "utf8")).pictograms
+  for (const [id, spec] of Object.entries(pics))
+    for (const t of [0, 0.5, 1]) {
+      const r = M.pictogramPixels(spec, t, 35)
+      eq([r.cols, r.rows], [35, 29])
+      const body = []
+      for (let i = 0; i < r.cells.length; i += 4) {
+        const [x, y, kind, level] = r.cells.slice(i, i + 4)
+        assert(x >= 0 && x < 35 && y >= 0 && y < 29 && kind >= 0 && kind <= 4 && (level === 1 || level === 2), id)
+        if (kind === 2 && level === 2) body.push(1)
+      }
+      assert(body.length > 15, id + " has hardly any body at t " + t)
+    }
+  const raise = M.pictogramPixels(pics.band_lateral_raise, 1, 35).cells
+  let bands = 0
+  for (let i = 0; i < raise.length; i += 4) if (raise[i + 2] === 4) bands++
+  assert(bands > 20, "the band shows")
+  eq(JSON.stringify(M.pictogramPixels(pics.cat_cow, 0.3, 35)), JSON.stringify(M.pictogramPixels(pics.cat_cow, 0.3, 35)))
+})
+
 if (failures) { console.log(failures + " failed"); process.exit(1) }
 console.log("all passed")

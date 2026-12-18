@@ -715,7 +715,6 @@ function normalFrame(raw) {
     pelvis: Array.isArray(f.pelvis) ? f.pelvis : [60, 55],
     trunk: trunk,
     head: num(f.head, trunk),
-    face: typeof f.face === "number" ? f.face : null,
     curve: num(f.curve, 0),
     shoulderScale: num(f.shoulderScale, 1),
     arms: Array.isArray(f.arms) ? f.arms : [{ deg: [4, 4] }, { deg: [4, 4] }],
@@ -765,13 +764,7 @@ function pictogramPose(spec, t) {
   } else {
     joints = frameJoints(f, view)
   }
-  var faceA = a.face, faceB = b.face
-  var face = faceA === null && faceB === null ? null : lerp(faceA === null ? 90 : faceA, faceB === null ? 90 : faceB, t)
-  return {
-    view: view, joints: joints, curve: f.curve, headR: PICTO.headR,
-    face: view === "side" ? (face === null ? f.head + 90 : face) : null,
-    props: resolveProps(spec.props, joints, t)
-  }
+  return { view: view, joints: joints, curve: f.curve, headR: PICTO.headR, props: resolveProps(spec.props, joints, t) }
 }
 
 function resolveRef(ref, joints) {
@@ -811,6 +804,193 @@ function resolveProps(raw, joints, t) {
   return out
 }
 
+// ------------------------------------------------------------ pixel grid
+//
+// The figure is shown on a grid of square pixels, like a small LED panel: a
+// cell lights fully where the figure covers it and at half strength along its
+// edges. Each lit cell is [column, row, kind, level]: kind 0 a prop, 1 a far
+// limb, 2 the body, 3 the near arm in side view, 4 a band or highlight;
+// level 1 half, 2 full.
+
+var PIXEL_KIND = { prop: 0, far: 1, body: 2, near: 3, mark: 4 }
+
+function circlePoints(c, rx, ry, from, to, n) {
+  var out = []
+  for (var i = 0; i <= n; i++) {
+    var a = from + (to - from) * i / n
+    out.push([c[0] + Math.cos(a) * rx, c[1] + Math.sin(a) * ry])
+  }
+  return out
+}
+
+// The trunk's outline: wider at the chest than at the waist in side view,
+// following the spine's curve; shoulders to hips in front view.
+function trunkPolygon(pose) {
+  var j = pose.joints
+  if (pose.view === "front") {
+    var s0 = j.shoulder0, s1 = j.shoulder1, h0 = j.hip0, h1 = j.hip1
+    return [[s0[0], s0[1] - 1], [s1[0], s1[1] - 1], [h1[0] + 0.6, h1[1] + 1.5], [h0[0] - 0.6, h0[1] + 1.5]]
+  }
+  var P = j.pelvis, N = j.neck
+  var dx = N[0] - P[0], dy = N[1] - P[1]
+  var len = Math.sqrt(dx * dx + dy * dy) || 1
+  var back = [dy / len, -dx / len]
+  var ctrl = [(P[0] + N[0]) / 2 + back[0] * pose.curve * 2, (P[1] + N[1]) / 2 + back[1] * pose.curve * 2]
+  var widths = [3.6, 3.3, 3.6, 4.4, 4.6, 4.2, 2.6]
+  var left = [], right = []
+  for (var i = 0; i < widths.length; i++) {
+    var t = i / (widths.length - 1)
+    var u = 1 - t
+    var pt = [u * u * P[0] + 2 * u * t * ctrl[0] + t * t * N[0], u * u * P[1] + 2 * u * t * ctrl[1] + t * t * N[1]]
+    var tx = 2 * u * (ctrl[0] - P[0]) + 2 * t * (N[0] - ctrl[0]), ty = 2 * u * (ctrl[1] - P[1]) + 2 * t * (N[1] - ctrl[1])
+    var tl = Math.sqrt(tx * tx + ty * ty) || 1
+    var nx = ty / tl, ny = -tx / tl
+    left.push([pt[0] + nx * widths[i], pt[1] + ny * widths[i]])
+    right.unshift([pt[0] - nx * widths[i], pt[1] - ny * widths[i]])
+  }
+  return left.concat(right)
+}
+
+// Everything to light, as shapes: lines with a half width, filled polygons
+// and discs, each with its kind and an opacity.
+function pixelShapes(pose) {
+  var j = pose.joints
+  var side = pose.view === "side"
+  var shapes = []
+  function line(pts, hw, kind, opacity) { shapes.push({ pts: pts, hw: hw, kind: kind, opacity: opacity === undefined ? 1 : opacity }) }
+  shapes.push({ pts: [[-20, PICTO.floorY + 1.5], [140, PICTO.floorY + 1.5]], hw: 0.9, kind: PIXEL_KIND.prop, opacity: 1 })
+  for (var k = 0; k < pose.props.length; k++) {
+    var p = pose.props[k]
+    var kind = p.accent ? PIXEL_KIND.mark : PIXEL_KIND.prop
+    if (p.type === "line") line(p.points, Math.max(0.9, (p.width || 1.6) * 0.55), kind, p.opacity)
+    else if (p.type === "band") line(p.points, 0.9, PIXEL_KIND.mark, p.opacity)
+    else if (p.type === "ball" && p.at) line(circlePoints(p.at, p.r, p.r, 0, Math.PI * 2, 20), 1, kind, p.opacity)
+    else if (p.type === "loop" && p.at) line(circlePoints(p.at, p.r, p.r, 0, Math.PI * 2, 12), 0.9, PIXEL_KIND.mark, p.opacity)
+    else if (p.type === "disc" && p.at) line(circlePoints(p.at, p.w / 2, p.h / 2, 0, Math.PI * 2, 24), 1, kind, p.opacity)
+    else if (p.type === "headphones" && p.at) {
+      line(circlePoints(p.at, p.r + 2.4, p.r + 2.4, Math.PI * 1.05, Math.PI * 1.95, 10), 0.9, PIXEL_KIND.mark, p.opacity)
+      shapes.push({ disc: p.at, r: 3, kind: PIXEL_KIND.mark, opacity: p.opacity, front: true })
+    } else if (p.type === "breath" && p.at) {
+      for (var b = 0; b < 3; b++) line(circlePoints(p.at, 3 + b * 3.4, 3 + b * 3.4, -0.55, 0.55, 6), 0.8, kind, p.opacity)
+    } else if (p.type === "gaze" && p.points.length >= 2) {
+      var a0 = p.points[0], a1 = p.points[1]
+      for (var g = 0; g < 10; g += 2)
+        line([[a0[0] + (a1[0] - a0[0]) * g / 10, a0[1] + (a1[1] - a0[1]) * g / 10],
+              [a0[0] + (a1[0] - a0[0]) * (g + 1) / 10, a0[1] + (a1[1] - a0[1]) * (g + 1) / 10]], 0.8, kind, p.opacity)
+    } else if (p.type === "note" && p.at) {
+      shapes.push({ disc: [p.at[0] - 0.5, p.at[1]], r: 2, kind: kind, opacity: p.opacity })
+      line([[p.at[0] + 1.3, p.at[1]], [p.at[0] + 1.3, p.at[1] - 8], [p.at[0] + 4.5, p.at[1] - 6]], 0.8, kind, p.opacity)
+    }
+  }
+  function limb(i, arm, kind) {
+    if (arm) line([j["shoulder" + i], j["elbow" + i], j["hand" + i]], 2.0, kind)
+    else line(side ? [j["hip" + i], j["knee" + i], j["ankle" + i], j["toe" + i]] : [j["hip" + i], j["knee" + i], j["ankle" + i]], 2.4, kind)
+  }
+  if (side) { limb(0, false, PIXEL_KIND.far); limb(0, true, PIXEL_KIND.far) }
+  shapes.push({ poly: trunkPolygon(pose), kind: PIXEL_KIND.body, opacity: 1 })
+  shapes.push({ disc: j.head, r: pose.headR - 0.2, kind: PIXEL_KIND.body, opacity: 1 })
+  if (side) { limb(1, false, PIXEL_KIND.body); limb(1, true, PIXEL_KIND.near) }
+  else for (var i = 0; i < 2; i++) { limb(i, false, PIXEL_KIND.body); limb(i, true, PIXEL_KIND.body) }
+  return shapes
+}
+
+var PIXEL_PRIORITY = [0, 1, 2, 3, 4]
+
+// The lit cells of the pictogram at t on a grid `cols` cells wide.
+function pictogramPixels(spec, t, cols) {
+  var pose = pictogramPose(spec, t)
+  if (!pose) return null
+  cols = Math.max(8, Math.min(120, Math.round(num(cols, 35))))
+  var cell = PICTO.width / cols
+  var rows = Math.round(PICTO.height / cell)
+  var zoom = isObject(spec.zoom) && spec.zoom.scale > 0 && Array.isArray(spec.zoom.center) ? spec.zoom : null
+  function view(p) {
+    if (!zoom) return p
+    return [(p[0] - zoom.center[0]) * zoom.scale + PICTO.width / 2, (p[1] - zoom.center[1]) * zoom.scale + PICTO.height / 2]
+  }
+  var scale = zoom ? zoom.scale : 1
+  var size = cols * rows
+  var kinds = new Array(size)
+  var best = new Array(size)
+  var shapeV = new Array(size)
+  var touched = []
+  function mark(idx, v) {
+    if (v < 0.25) return
+    if (shapeV[idx] === undefined) { touched.push(idx); shapeV[idx] = v }
+    else if (v > shapeV[idx]) shapeV[idx] = v
+  }
+  function range(lo, hi, n) { return [Math.max(0, Math.floor(lo / cell)), Math.min(n - 1, Math.floor(hi / cell))] }
+  // Distance from (x, y) to the segment a-b, without allocating.
+  function dSeg(x, y, ax, ay, bx, by) {
+    var dx = bx - ax, dy = by - ay, len = dx * dx + dy * dy
+    var t = len === 0 ? 0 : ((x - ax) * dx + (y - ay) * dy) / len
+    t = t < 0 ? 0 : (t > 1 ? 1 : t)
+    var ex = ax + dx * t - x, ey = ay + dy * t - y
+    return Math.sqrt(ex * ex + ey * ey)
+  }
+  function strength(d, opacity) { var v = 0.5 - d / cell; return (v < 0 ? 0 : (v > 1 ? 1 : v)) * opacity }
+  var shapes = pixelShapes(pose)
+  for (var s = 0; s < shapes.length; s++) {
+    var sh = shapes[s]
+    if (sh.opacity <= 0.02) continue
+    var gx, gy, xr, yr
+    if (sh.pts) {
+      var pts = sh.pts.map(view), hw = sh.hw * scale, reach = hw + cell
+      for (var m = 0; m + 1 < pts.length; m++) {
+        var ax = pts[m][0], ay = pts[m][1], bx = pts[m + 1][0], by = pts[m + 1][1]
+        xr = range(Math.min(ax, bx) - reach, Math.max(ax, bx) + reach, cols)
+        yr = range(Math.min(ay, by) - reach, Math.max(ay, by) + reach, rows)
+        for (gy = yr[0]; gy <= yr[1]; gy++)
+          for (gx = xr[0]; gx <= xr[1]; gx++)
+            mark(gy * cols + gx, strength(dSeg((gx + 0.5) * cell, (gy + 0.5) * cell, ax, ay, bx, by) - hw, sh.opacity))
+      }
+    } else if (sh.poly) {
+      var poly = sh.poly.map(view), np = poly.length
+      var px0 = Infinity, py0 = Infinity, px1 = -Infinity, py1 = -Infinity
+      for (var q = 0; q < np; q++) {
+        px0 = Math.min(px0, poly[q][0]); px1 = Math.max(px1, poly[q][0])
+        py0 = Math.min(py0, poly[q][1]); py1 = Math.max(py1, poly[q][1])
+      }
+      xr = range(px0 - cell, px1 + cell, cols)
+      yr = range(py0 - cell, py1 + cell, rows)
+      for (gy = yr[0]; gy <= yr[1]; gy++)
+        for (gx = xr[0]; gx <= xr[1]; gx++) {
+          var cx = (gx + 0.5) * cell, cy = (gy + 0.5) * cell, d = Infinity, inside = false
+          for (var e = 0, f = np - 1; e < np; f = e++) {
+            var ex0 = poly[e][0], ey0 = poly[e][1], ex1 = poly[f][0], ey1 = poly[f][1]
+            d = Math.min(d, dSeg(cx, cy, ex0, ey0, ex1, ey1))
+            if ((ey0 > cy) !== (ey1 > cy) && cx < (ex1 - ex0) * (cy - ey0) / (ey1 - ey0) + ex0) inside = !inside
+          }
+          mark(gy * cols + gx, strength(inside ? -d : d, sh.opacity))
+        }
+    } else {
+      var disc = view(sh.disc), r = sh.r * scale
+      xr = range(disc[0] - r - cell, disc[0] + r + cell, cols)
+      yr = range(disc[1] - r - cell, disc[1] + r + cell, rows)
+      for (gy = yr[0]; gy <= yr[1]; gy++)
+        for (gx = xr[0]; gx <= xr[1]; gx++) {
+          var ddx = (gx + 0.5) * cell - disc[0], ddy = (gy + 0.5) * cell - disc[1]
+          mark(gy * cols + gx, strength(Math.sqrt(ddx * ddx + ddy * ddy) - r, sh.opacity))
+        }
+    }
+    var pr = PIXEL_PRIORITY[sh.kind]
+    for (var k = 0; k < touched.length; k++) {
+      var idx = touched[k], v = shapeV[idx]
+      var cur = kinds[idx]
+      if (cur === undefined || pr > PIXEL_PRIORITY[cur] || (pr === PIXEL_PRIORITY[cur] && v > best[idx])) {
+        kinds[idx] = sh.kind
+        best[idx] = v
+      }
+      shapeV[idx] = undefined
+    }
+    touched = []
+  }
+  var cells = []
+  for (var n = 0; n < kinds.length; n++)
+    if (kinds[n] !== undefined) cells.push(n % cols, Math.floor(n / cols), kinds[n], best[n] >= 0.6 ? 2 : 1)
+  return { cols: cols, rows: rows, cells: cells }
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     CATEGORIES: CATEGORIES, EQUIPMENT: EQUIPMENT, dayKey: dayKey,
@@ -821,7 +1001,7 @@ if (typeof module !== "undefined") {
     makeHarder: makeHarder, resumeSession: resumeSession, isVideoApp: isVideoApp, record: record,
     markSeen: markSeen, shouldBuzz: shouldBuzz, inQuietHours: inQuietHours,
     parseDevices: parseDevices, chooseDevice: chooseDevice,
-    PICTO: PICTO, pictogramPose: pictogramPose, solveLimb: solveLimb, addWater: addWater, minutesWithoutWater: minutesWithoutWater, waterDue: waterDue, disable: disable, stats: stats,
+    PICTO: PICTO, pictogramPose: pictogramPose, solveLimb: solveLimb, pictogramPixels: pictogramPixels, addWater: addWater, minutesWithoutWater: minutesWithoutWater, waterDue: waterDue, disable: disable, stats: stats,
     localized: localized, localizedList: localizedList, resolveLink: resolveLink
   }
 }

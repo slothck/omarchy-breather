@@ -1,194 +1,139 @@
 import QtQuick
+import QtQuick.Window
 import qs.Commons
 import "BreatherModel.js" as Model
 
-// A stick figure doing one exercise, from pictograms.json: drawn in the
-// theme's colours and moving gently from the start pose to the end pose and
-// back. A faint copy of the start pose stays behind it. With animations
-// turned off it shows the end pose over the faint start.
+// A small panel of square pixels showing a figure doing one exercise, from
+// pictograms.json, in the theme's colours. The figure steps from the start
+// pose to the end pose and back, a frame at a time like an LED sign. Each
+// pixel is a whole number of screen pixels, so it stays sharp.
+//
+// Cheap by design: the unlit grid is painted once, each frame of the figure
+// is worked out the first time it is needed and kept, and the animation runs
+// only while `running` is true (the card is on screen).
 Item {
   id: root
 
   property var spec: null
-  property color ink: "white"
-  property color accent: "orange"
-  // Set false to draw a fixed moment, t (0 start, 1 end), as the previews do.
+  property color ink: "white"       // the figure
+  property color mark: "orange"     // bands and highlights
+  property color muted: "grey"      // props and the floor
+  property color background: "black"
+  property color highlight: "white" // mixed into the near arm so it reads over the body
+  property int columns: 35
+  // Screen pixels per grid pixel, before the display's scale.
+  property int pixelSize: 4
+  property bool running: true
+  // Previews draw a fixed moment: set animate false and t from 0 to 1.
   property bool animate: true
-  property real t: 0
+  property real t: 1
 
-  readonly property real unit: width / Model.PICTO.width
-  readonly property bool motion: animate && visible && !!spec && Style.duration(1000) > 0
-  readonly property int cycleMs: Math.round((spec && spec.seconds > 0 ? spec.seconds : 4) * 1000)
+  readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+  readonly property int cellDevice: Math.max(3, Math.round(pixelSize * dpr))
+  readonly property real cellSize: cellDevice / dpr
+  readonly property int rows: Math.round(columns * Model.PICTO.height / Model.PICTO.width)
+  readonly property int steps: 12
+  readonly property bool motion: animate && running && !!spec && Style.duration(1000) > 0
 
-  implicitWidth: 132
-  implicitHeight: implicitWidth * Model.PICTO.height / Model.PICTO.width
+  implicitWidth: columns * cellSize
+  implicitHeight: rows * cellSize
 
-  onSpecChanged: { if (!motion && animate) t = 1; canvas.requestPaint() }
-  onTChanged: canvas.requestPaint()
-  onInkChanged: canvas.requestPaint()
-  onAccentChanged: canvas.requestPaint()
-  onMotionChanged: if (!motion && animate) t = 1
+  property var frames: []
+  property var sequence: []
+  property int tick: 0
+  property var shown: null
 
-  SequentialAnimation on t {
+  function mixColor(a, b, k) { return Qt.rgba(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, 1) }
+
+  // Fill colours by kind (prop, far limb, body, near arm, mark) and level.
+  readonly property var palette: {
+    var near = mixColor(ink, highlight, 0.3)
+    var full = [muted, mixColor(ink, background, 0.5), ink, near, mark]
+    var half = full.map(function(c) { return mixColor(c, background, 0.5) })
+    return { full: full, half: half, off: mixColor(background, muted, 0.16) }
+  }
+
+  // The frame for step i, worked out once. Steps follow an eased curve, so the
+  // figure lingers at each end and moves fastest in between.
+  function frame(i) {
+    if (!spec) return null
+    if (!frames[i]) {
+      var t = (1 - Math.cos(Math.PI * i / steps)) / 2
+      var next = frames.slice()
+      next[i] = Model.pictogramPixels(spec, t, columns)
+      frames = next
+    }
+    return frames[i]
+  }
+
+  function rebuild() {
+    frames = []
+    // Hold at the start, step to the end, hold, step back.
+    var hold = Math.max(1, Math.round(steps * 0.45))
+    var seq = []
+    for (var a = 0; a < hold; a++) seq.push(0)
+    for (var i = 1; i <= steps; i++) seq.push(i)
+    for (var b = 0; b < hold; b++) seq.push(steps)
+    for (var j = steps - 1; j >= 1; j--) seq.push(j)
+    sequence = seq
+    tick = 0
+    refresh()
+  }
+
+  function refresh() {
+    if (!spec) { shown = null }
+    else if (!animate) shown = Model.pictogramPixels(spec, t, columns)
+    else if (!motion) shown = frame(steps)
+    else shown = frame(sequence[tick % sequence.length])
+    figure.requestPaint()
+  }
+
+  Component.onCompleted: rebuild()
+  onSpecChanged: rebuild()
+  onColumnsChanged: rebuild()
+  onTChanged: if (!animate) refresh()
+  onMotionChanged: refresh()
+  onPaletteChanged: { grid.requestPaint(); figure.requestPaint() }
+
+  Timer {
+    // A whole cycle lasts spec.seconds (4 by default).
+    interval: Math.max(50, Math.round((root.spec && root.spec.seconds > 0 ? root.spec.seconds : 4) * 1000 / Math.max(1, root.sequence.length)))
+    repeat: true
     running: root.motion
-    loops: Animation.Infinite
-    PauseAnimation { duration: root.cycleMs * 0.15 }
-    NumberAnimation { from: 0; to: 1; duration: root.cycleMs * 0.35; easing.type: Easing.InOutSine }
-    PauseAnimation { duration: root.cycleMs * 0.15 }
-    NumberAnimation { from: 1; to: 0; duration: root.cycleMs * 0.35; easing.type: Easing.InOutSine }
+    onTriggered: { root.tick = (root.tick + 1) % Math.max(1, root.sequence.length); root.refresh() }
   }
 
   Canvas {
-    id: canvas
+    id: grid
     anchors.fill: parent
-    antialiasing: true
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
-
-    function rgba(c, alpha) { return Qt.rgba(c.r, c.g, c.b, c.a * alpha) }
-
-    function stroke(ctx, pts, color, width) {
-      if (!pts || pts.length < 2) return
-      ctx.strokeStyle = color
-      ctx.lineWidth = width
-      ctx.beginPath()
-      ctx.moveTo(pts[0][0], pts[0][1])
-      for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1])
-      ctx.stroke()
-    }
-
-    function drawProp(ctx, p) {
-      var color = rgba(p.accent ? root.accent : root.ink, p.opacity * (p.accent ? 1 : 0.55))
-      if (p.opacity <= 0.01) return
-      if (p.type === "line") {
-        stroke(ctx, p.points, color, p.width > 0 ? p.width : 1.6)
-      } else if (p.type === "band") {
-        stroke(ctx, p.points, color, p.width > 0 ? p.width : 1.4)
-      } else if (p.type === "ball" && p.at) {
-        ctx.strokeStyle = color
-        ctx.lineWidth = 1.6
-        ctx.beginPath(); ctx.arc(p.at[0], p.at[1], p.r, 0, Math.PI * 2); ctx.stroke()
-      } else if (p.type === "loop" && p.at) {
-        ctx.strokeStyle = color
-        ctx.lineWidth = 1.4
-        ctx.beginPath(); ctx.arc(p.at[0], p.at[1], p.r, 0, Math.PI * 2); ctx.stroke()
-      } else if (p.type === "disc" && p.at) {
-        ctx.strokeStyle = color
-        ctx.lineWidth = 1.6
-        ctx.beginPath(); ctx.ellipse(p.at[0] - p.w / 2, p.at[1] - p.h / 2, p.w, p.h); ctx.stroke()
-      } else if (p.type === "headphones" && p.at) {
-        ctx.strokeStyle = color
-        ctx.lineWidth = 1.6
-        ctx.beginPath(); ctx.arc(p.at[0], p.at[1], p.r + 2.2, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke()
-        ctx.fillStyle = color
-        ctx.beginPath(); ctx.ellipse(p.at[0] - 2.6, p.at[1] - 1, 5.2, 6); ctx.fill()
-      } else if (p.type === "breath" && p.at) {
-        ctx.strokeStyle = color
-        ctx.lineWidth = 1.2
-        for (var k = 0; k < 3; k++) {
-          ctx.beginPath()
-          ctx.arc(p.at[0], p.at[1], 3 + k * 3, -0.5, 0.5)
-          ctx.stroke()
-        }
-      } else if (p.type === "gaze" && p.points.length >= 2) {
-        ctx.strokeStyle = color
-        ctx.lineWidth = 1
-        var a = p.points[0], b = p.points[1]
-        var dx = b[0] - a[0], dy = b[1] - a[1]
-        var n = Math.max(1, Math.floor(Math.sqrt(dx * dx + dy * dy) / 4))
-        for (var s = 0; s < n; s += 2) {
-          ctx.beginPath()
-          ctx.moveTo(a[0] + dx * s / n, a[1] + dy * s / n)
-          ctx.lineTo(a[0] + dx * (s + 1) / n, a[1] + dy * (s + 1) / n)
-          ctx.stroke()
-        }
-      } else if (p.type === "note" && p.at) {
-        ctx.fillStyle = color
-        ctx.strokeStyle = color
-        ctx.lineWidth = 1.2
-        ctx.beginPath(); ctx.ellipse(p.at[0] - 2, p.at[1] - 1.4, 4, 2.8); ctx.fill()
-        ctx.beginPath(); ctx.moveTo(p.at[0] + 1.8, p.at[1]); ctx.lineTo(p.at[0] + 1.8, p.at[1] - 8); ctx.lineTo(p.at[0] + 4.5, p.at[1] - 6); ctx.stroke()
-      }
-    }
-
-    function drawFigure(ctx, pose, alpha, outline) {
-      var j = pose.joints
-      var side = pose.view === "side"
-      var ink = rgba(root.ink, alpha)
-      var far = rgba(root.ink, alpha * (side ? 0.42 : 1))
-      var w = 3.2
-      ctx.lineCap = "round"
-      ctx.lineJoin = "round"
-
-      function limb(i, isArm, color) {
-        if (isArm) stroke(ctx, [j["shoulder" + i], j["elbow" + i], j["hand" + i]], color, w * 0.85)
-        else stroke(ctx, [j["hip" + i], j["knee" + i], j["ankle" + i], j["toe" + i]], color, w)
-      }
-
-      if (side) { limb(0, false, far); limb(0, true, far) }
-
-      // Spine, curved for the cat and the cow.
-      ctx.strokeStyle = ink
-      ctx.lineWidth = w * 1.15
-      ctx.beginPath()
-      ctx.moveTo(j.pelvis[0], j.pelvis[1])
-      var mx = (j.pelvis[0] + j.neck[0]) / 2, my = (j.pelvis[1] + j.neck[1]) / 2
-      var dx = j.neck[0] - j.pelvis[0], dy = j.neck[1] - j.pelvis[1]
-      var len = Math.sqrt(dx * dx + dy * dy) || 1
-      // The back's side: the trunk direction turned a quarter towards the back.
-      ctx.quadraticCurveTo(mx + dy / len * pose.curve * 2, my - dx / len * pose.curve * 2, j.neck[0], j.neck[1])
-      ctx.stroke()
-      if (!side) {
-        stroke(ctx, [j.shoulder0, j.shoulder1], ink, w)
-        stroke(ctx, [j.hip0, j.hip1], ink, w)
-      }
-
-      // Head, with a short nose in side view so its tilt reads.
-      if (outline) {
-        ctx.strokeStyle = ink
-        ctx.lineWidth = 1.4
-        ctx.beginPath(); ctx.arc(j.head[0], j.head[1], pose.headR, 0, Math.PI * 2); ctx.stroke()
-      } else {
-        ctx.fillStyle = ink
-        ctx.beginPath(); ctx.arc(j.head[0], j.head[1], pose.headR, 0, Math.PI * 2); ctx.fill()
-        if (pose.face !== null) {
-          var r = pose.face * Math.PI / 180
-          var nx = Math.sin(r), ny = Math.cos(r)
-          stroke(ctx, [[j.head[0] + nx * (pose.headR - 1), j.head[1] + ny * (pose.headR - 1)],
-                       [j.head[0] + nx * (pose.headR + 1.8), j.head[1] + ny * (pose.headR + 1.8)]], ink, 2.2)
-        }
-      }
-
-      if (side) { limb(1, false, ink); limb(1, true, ink) }
-      else { limb(0, false, ink); limb(1, false, ink); limb(0, true, ink); limb(1, true, ink) }
-    }
-
     onPaint: {
       var ctx = getContext("2d")
       ctx.reset()
-      if (!root.spec) return
-      var pose = Model.pictogramPose(root.spec, root.t)
-      if (!pose) return
-      ctx.save()
-      ctx.scale(root.unit, root.unit)
-      var zoom = root.spec.zoom
-      if (zoom && zoom.scale > 0 && Array.isArray(zoom.center)) {
-        ctx.translate(Model.PICTO.width / 2, Model.PICTO.height / 2)
-        ctx.scale(zoom.scale, zoom.scale)
-        ctx.translate(-zoom.center[0], -zoom.center[1])
+      ctx.fillStyle = root.palette.off
+      var size = root.cellSize - 1 / root.dpr
+      for (var y = 0; y < root.rows; y++)
+        for (var x = 0; x < root.columns; x++) ctx.fillRect(x * root.cellSize, y * root.cellSize, size, size)
+    }
+  }
+
+  Canvas {
+    id: figure
+    anchors.fill: parent
+    onWidthChanged: requestPaint()
+    onHeightChanged: requestPaint()
+    onPaint: {
+      var ctx = getContext("2d")
+      ctx.reset()
+      var f = root.shown
+      if (!f) return
+      var size = root.cellSize - 1 / root.dpr
+      var c = f.cells
+      for (var i = 0; i < c.length; i += 4) {
+        ctx.fillStyle = (c[i + 3] === 2 ? root.palette.full : root.palette.half)[c[i + 2]]
+        ctx.fillRect(c[i] * root.cellSize, c[i + 1] * root.cellSize, size, size)
       }
-      ctx.lineCap = "round"
-      ctx.lineJoin = "round"
-      if (root.spec.floor !== false)
-        stroke(ctx, [[-200, Model.PICTO.floorY + 2], [320, Model.PICTO.floorY + 2]], rgba(root.ink, 0.3), 1.2)
-      for (var i = 0; i < pose.props.length; i++) if (!pose.props[i].front) drawProp(ctx, pose.props[i])
-      if (root.spec.ghost !== false && root.t > 0.02) {
-        var start = Model.pictogramPose(root.spec, 0)
-        drawFigure(ctx, start, 0.16 * Math.min(1, root.t * 3), true)
-      }
-      drawFigure(ctx, pose, 1, false)
-      for (var k = 0; k < pose.props.length; k++) if (pose.props[k].front) drawProp(ctx, pose.props[k])
-      ctx.restore()
     }
   }
 }

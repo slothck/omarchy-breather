@@ -118,13 +118,16 @@ Item {
       Pictogram {
         id: pictogram
         visible: !!spec
-        width: visible ? Style.space(112) : 0
-        height: implicitHeight * width / implicitWidth
+        width: visible ? implicitWidth : 0
         spec: host.hasService ? content.service.currentPictogram : null
-        ink: Commons.Color.popups.text
-        accent: Commons.Color.accent
+        ink: Commons.Color.accent
+        mark: host.hasService && content.service.markColor ? content.service.markColor : Commons.Color.warning
+        muted: Commons.Color.muted
+        background: Commons.Color.popups.background
+        highlight: Commons.Color.popups.text
+        running: !!host.cardShown && host.view === "break"
         animate: !host.previewT
-        t: host.previewT || 0
+        t: host.previewT || 1
       }
 
       Column {

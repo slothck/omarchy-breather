@@ -53,6 +53,7 @@ ShellRoot {
     property string currentCategory: currentExercise ? currentExercise.category : ""
     property var currentBand: currentExercise ? Model.resolveBand(currentExercise, settings, store) : null
     property int currentReps: currentExercise ? Model.repsFor(currentExercise, store) : 0
+    property string markColor: "$(grep -oP "^\s*(icon_mark|color5)\s*=\s*\"\K#[0-9a-fA-F]{6}" "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/current/theme/colors.toml" 2>/dev/null | head -1)"
     property var currentPictogram: { try { return JSON.parse(pics.text()).pictograms[currentId] || null } catch (e) { return null } }
     property var currentEvidence: currentExercise && currentExercise.evidence ? library.evidence[currentExercise.evidence] : null
     property string currentLink: currentExercise && settings.links[currentExercise.id] ? "file:///x" : ""
@@ -83,6 +84,7 @@ ShellRoot {
     property string cardNote: "$note"
     property var exercise: svc.currentExercise
     property bool cardActive: svc.cardOpen
+    property bool cardShown: true
     property bool popupOpen: false
     property bool statusRequested: false
     property real suppressedUntil: 0
