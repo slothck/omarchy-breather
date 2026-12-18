@@ -69,5 +69,20 @@
   "water.undo": "Cofnij",
   "water.move": "Przy okazji dolej wody do szklanki albo butelki.",
   "water.nudge": "Ostatnia szklanka wody ponad %1 h temu. Może teraz?",
-  "water.nudgeToday": "Dziś jeszcze bez wody. Może szklanka przy okazji?"
+  "water.nudgeToday": "Dziś jeszcze bez wody. Może szklanka przy okazji?",
+  "watch.title": "Zegarek (przez telefon)",
+  "watch.off": "Wyłączony",
+  "watch.kdeconnect": "KDE Connect",
+  "watch.escalate": "Gdy nie reaguję",
+  "watch.always": "Przy każdej przerwie",
+  "watch.test": "Wyślij test",
+  "watch.testMessage": "Breather: test. Jeśli zegarek zawibrował, wszystko działa.",
+  "watch.phoneOk": "Telefon: %1",
+  "watch.phoneNone": "Brak telefonu w zasięgu. Sparuj go w OmaConnect.",
+  "watch.phoneMissing": "Brak KDE Connect. Zainstaluj go (np. z instrukcji OmaConnect).",
+  "watch.phoneUnknown": "Sprawdzam telefon…",
+  "watch.sending": "Wysyłam…",
+  "watch.sent": "Wysłane",
+  "watch.failed": "Nie udało się wysłać",
+  "watch.hint": "Zawibruje raz, gdy karta czeka 3 min bez odpowiedzi albo po drugim odłożeniu z rzędu. Nigdy w skupieniu, w trybie Nie przeszkadzać ani gdy nie ma Cię przy komputerze."
 }

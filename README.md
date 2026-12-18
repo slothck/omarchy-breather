@@ -30,6 +30,10 @@ keyboard and never covers the screen: **Done**, **In 10 min** or **Skip**.
   a change-of-position break suggests refilling your glass, **Glass of water**
   counts one, and after 2½ hours without a glass the next break card says so.
   The status card shows today's glasses, with no goal unless you set one.
+- Your watch can buzz, through your phone, as the last step: once per break,
+  when a card has waited 3 minutes unanswered or after a second snooze in a
+  row. Never in focus mode, Do Not Disturb, quiet hours, or while you are
+  away. Off by default; see [Watch](#watch).
 - **Too easy** moves you to your next band, then adds repetitions.
   **Not for me** drops an exercise for good. **Another** swaps it.
 
@@ -84,7 +88,9 @@ with its own equipment), and the time between breaks. Everything else lives in
   "links": { "band_face_pull": "~/Documents/band-guide.pdf" },
   "videoApps": [],
   "audioApps": [],
-  "water": { "enabled": true, "glassMl": 250, "goalGlasses": 0, "nudgeMinutes": 150 }
+  "water": { "enabled": true, "glassMl": 250, "goalGlasses": 0, "nudgeMinutes": 150 },
+  "watch": { "method": "off", "device": "", "when": "escalate", "escalateMinutes": 3,
+             "quietFrom": "", "quietTo": "", "duringDnd": false }
 }
 ```
 
@@ -106,8 +112,29 @@ with its own equipment), and the time between breaks. Everything else lives in
   "8 glasses" rule in the research: for healthy adults EFSA puts total water at
   about 2.0 l a day for women and 2.5 l for men, a fifth of it from food.
 
+- `watch`: `method` is `off` or `kdeconnect`; `device` a KDE Connect device
+  id (empty: the first phone in reach); `when` is `escalate` or `always`;
+  `quietFrom` and `quietTo` as `21:00` and `08:00`; `duringDnd: true` lets it
+  buzz under Do Not Disturb.
+
 The log of breaks is in `~/.local/state/breather/state.json` and never leaves
 the machine.
+
+## Watch
+
+Linux cannot reach a watch directly, so Breather sends one short message to
+your phone with [KDE Connect](https://kdeconnect.kde.org/), and any watch that
+mirrors the phone's notifications (Wear OS, Garmin, and others) buzzes. Nothing
+goes through the internet: the computer and the phone talk over your own
+network.
+
+1. Install KDE Connect on the computer and the phone, open its ports in the
+   firewall, and pair them. [OmaConnect](https://github.com/jitendradara12/omaconnect)
+   does all of this from the Omarchy bar.
+2. On the phone, let KDE Connect's notifications through to the watch.
+3. Click the ring, choose **KDE Connect** under **Watch**, and **Send a test**.
+
+The message is the break's category and exercise, nothing else.
 
 ## Keyboard and scripts
 
@@ -117,6 +144,7 @@ omarchy-shell breather focus 60
 omarchy-shell breather endFocus
 omarchy-shell breather rest       # taking a break; endRest to come back
 omarchy-shell breather water      # one glass of water
+omarchy-shell breather watchTest  # a test message to the phone
 omarchy-shell breather done      # or snooze, skip, while a card is open
 omarchy-shell breather status
 ```

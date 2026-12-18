@@ -42,6 +42,7 @@ BarWidget {
 
   property bool popupOpen: false
   property bool statusRequested: false
+  onPopupOpenChanged: if (popupOpen && hasService && service.watchOn) service.refreshPhones()
   property real suppressedUntil: 0
   property string cardNote: ""
 

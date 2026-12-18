@@ -19,6 +19,12 @@ import "BreatherModel.js" as Model
 // playing, not touching the keyboard is not a break. Music does not count, so
 // an album with your eyes closed still is one. "Taking a break" stops the
 // clock by hand, for a meditation video or anything else the screen plays.
+//
+// The watch is the last step after the ring and the card: when a card has
+// waited unanswered for a few minutes (or after a second snooze in a row),
+// Breather sends one short message to the phone through KDE Connect, and the
+// watch that mirrors the phone's notifications buzzes. Once per break at most,
+// never in focus mode, Do Not Disturb, quiet hours or while you are away.
 Item {
   id: root
 
@@ -51,6 +57,16 @@ Item {
   property bool cardOpen: false
   property string currentId: ""
   property string currentCategory: ""
+  property real cardOpenSinceMs: 0
+  property bool buzzedThisBreak: false
+  property bool dnd: false
+  // Phones KDE Connect can reach: [{ id, name }]. phoneState: "unknown",
+  // "missing" (no KDE Connect), "none" (nothing paired and in reach), "ok".
+  property var phones: []
+  property string phoneState: "unknown"
+  property string pendingMessage: ""
+  // "", "sending", "sent" or "failed": the last message to the phone.
+  property string sendResult: ""
 
   readonly property var session: store.session
   readonly property int workSeconds: settings.workMinutes * 60
@@ -71,6 +87,10 @@ Item {
   readonly property int minutesWithoutWater: Model.minutesWithoutWater(store, settings, nowMs)
   readonly property bool waterDue: Model.waterDue(store, settings, nowMs)
   readonly property var profile: Model.activeProfile(settings)
+  readonly property bool watchOn: settings.watch.method !== "off"
+  readonly property var phone: Model.chooseDevice(phones, settings.watch.device)
+
+  Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
   // Players playing a video right now (browsers and video players).
   readonly property var videoPlayers: {
@@ -151,6 +171,20 @@ Item {
     try { return JSON.parse(text) } catch (e) { return null }
   }
 
+  // Omarchy's Do Not Disturb, as its notifications service saves it.
+  FileView {
+    id: quietFile
+    path: root.home + "/.local/state/omarchy/notifications/quiet.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: {
+      var q = root.parse(text())
+      root.dnd = !!(q && q.dnd === true)
+    }
+    onLoadFailed: root.dnd = false
+  }
+
   function readSettings() {
     var raw = parse(settingsFile.text())
     settings = Model.normalizeSettings(raw)
@@ -214,6 +248,7 @@ Item {
     if (focusActive === false && session.focusUntilMs > 0) updateSession({ focusUntilMs: 0 })
     if (now - session.lastSeenMs >= 5 * 60000) updateSession({})
     maybeOpenCard()
+    maybeBuzz()
   }
 
   IdleMonitor {
@@ -257,7 +292,9 @@ Item {
 
   function openCard() {
     if (currentId === "" || !exerciseById(currentId)) pick("")
+    if (!cardOpen) cardOpenSinceMs = Date.now()
     cardOpen = true
+    maybeBuzz()
   }
 
   function pick(excludeId) {
@@ -268,6 +305,7 @@ Item {
 
   function closeCard() {
     cardOpen = false
+    cardOpenSinceMs = 0
     dueSinceMs = 0
   }
 
@@ -275,7 +313,8 @@ Item {
     closeCard()
     currentId = ""
     currentCategory = ""
-    updateSession({ workStartMs: now, snoozeUntilMs: 0, restSinceMs: 0 })
+    buzzedThisBreak = false
+    updateSession({ workStartMs: now, snoozeUntilMs: 0, restSinceMs: 0, snoozeStreak: 0 })
   }
 
   function naturalBreak(now) {
@@ -302,7 +341,7 @@ Item {
     var now = Date.now()
     store = Model.record(store, "snoozed", null, null, now)
     closeCard()
-    updateSession({ snoozeUntilMs: now + settings.snoozeMinutes * 60000 })
+    updateSession({ snoozeUntilMs: now + settings.snoozeMinutes * 60000, snoozeStreak: session.snoozeStreak + 1 })
   }
 
   function another() {
@@ -387,6 +426,69 @@ Item {
     maybeOpenCard()
   }
 
+  // ------------------------------------------------------------ watch
+
+  function maybeBuzz() {
+    if (!cardOpen || !watchOn) return
+    var ctx = {
+      cardOpenSinceMs: cardOpenSinceMs,
+      snoozeStreak: session.snoozeStreak,
+      buzzed: buzzedThisBreak,
+      focus: focusActive,
+      away: awayMonitor.isIdle && !videoPlaying,
+      dnd: dnd
+    }
+    if (!Model.shouldBuzz(settings, ctx, Date.now())) return
+    buzzedThisBreak = true
+    var ex = currentExercise
+    var text = "Breather · " + (currentCategory !== "" ? strings.t("category." + currentCategory) : strings.t("status.due"))
+      + (ex ? ": " + Model.localized(ex.name, I18n.language) : "")
+    sendToPhone(text)
+  }
+
+  function refreshPhones() {
+    if (!phoneList.running) phoneList.running = true
+  }
+
+  // Lists the reachable phones first, so a phone that came home or a new
+  // pairing is used without a restart; the message goes when the list is in.
+  function sendToPhone(text) {
+    pendingMessage = text
+    sendResult = "sending"
+    refreshPhones()
+  }
+
+  function sendTest() {
+    sendToPhone(strings.t("watch.testMessage"))
+  }
+
+  function onPhonesListed(text) {
+    phones = Model.parseDevices(text)
+    if (phoneState !== "missing") phoneState = phones.length > 0 ? "ok" : "none"
+    var message = pendingMessage
+    pendingMessage = ""
+    if (message === "") return
+    var target = phone
+    if (!target || phoneState !== "ok") { sendResult = "failed"; return }
+    pinger.command = ["kdeconnect-cli", "-d", target.id, "--ping-msg", message]
+    pinger.running = true
+  }
+
+  Process {
+    id: phoneList
+    command: ["sh", "-c", "command -v kdeconnect-cli >/dev/null 2>&1 || exit 127; exec kdeconnect-cli -a --id-name-only"]
+    stdout: StdioCollector { id: phoneListOut }
+    onExited: function(exitCode) {
+      root.phoneState = exitCode === 127 ? "missing" : "unknown"
+      root.onPhonesListed(exitCode === 0 ? phoneListOut.text : "")
+    }
+  }
+
+  Process {
+    id: pinger
+    onExited: function(exitCode) { root.sendResult = exitCode === 0 ? "sent" : "failed" }
+  }
+
   // ------------------------------------------------------------ settings
 
   function setSettings(next) {
@@ -402,6 +504,13 @@ Item {
     var next = Model.normalizeSettings(settings)
     next.workMinutes = minutes
     setSettings(next)
+  }
+
+  function setWatch(key, value) {
+    var next = Model.normalizeSettings(settings)
+    next.watch[key] = value
+    setSettings(next)
+    if (key === "method" && value !== "off") refreshPhones()
   }
 
   function setProfile(name) {
@@ -443,6 +552,7 @@ Item {
     function endFocus(): void { root.endFocus() }
     function rest(): void { root.startRest() }
     function water(): void { root.addWater(1) }
+    function watchTest(): void { root.sendTest() }
     function endRest(): void { root.endRest() }
     function done(): void { if (root.cardOpen) root.done() }
     function snooze(): void { if (root.cardOpen) root.snooze() }
@@ -459,6 +569,11 @@ Item {
         resting: root.resting,
         videoPlaying: root.videoPlaying,
         minutesWithoutWater: root.minutesWithoutWater,
+        watch: root.settings.watch.method,
+        phone: root.phone ? root.phone.name : "",
+        phoneState: root.phoneState,
+        sendResult: root.sendResult,
+        dnd: root.dnd,
         exercise: root.currentId,
         today: root.stats
       })
@@ -466,5 +581,6 @@ Item {
   }
 
   Component.onCompleted: mkdirs.running = true
+  onReadyChanged: if (ready && watchOn) refreshPhones()
   Component.onDestruction: if (ready) updateSession({})
 }

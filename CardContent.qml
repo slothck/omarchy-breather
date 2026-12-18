@@ -384,6 +384,62 @@ Item {
         onChanged: function(value) { if (content.service) content.service.setWorkMinutes(Number(value)) }
       }
 
+      PanelSectionHeader { text: strings.t("watch.title"); foreground: Commons.Color.popups.text }
+      ButtonGroup {
+        options: [
+          { value: "off", label: strings.t("watch.off") },
+          { value: "kdeconnect", label: strings.t("watch.kdeconnect") }
+        ]
+        value: host.hasService ? content.service.settings.watch.method : "off"
+        foreground: Commons.Color.popups.text
+        focusable: false
+        onChanged: function(value) { if (content.service) content.service.setWatch("method", value) }
+      }
+      ButtonGroup {
+        visible: host.hasService && content.service.watchOn
+        options: [
+          { value: "escalate", label: strings.t("watch.escalate") },
+          { value: "always", label: strings.t("watch.always") }
+        ]
+        value: host.hasService ? content.service.settings.watch.when : "escalate"
+        foreground: Commons.Color.popups.text
+        focusable: false
+        onChanged: function(value) { if (content.service) content.service.setWatch("when", value) }
+      }
+      Row {
+        visible: host.hasService && content.service.watchOn
+        spacing: Style.spacing.sm
+        Label {
+          anchors.verticalCenter: parent.verticalCenter
+          text: !host.hasService ? ""
+            : content.service.phoneState === "ok" ? strings.t("watch.phoneOk").arg(content.service.phone ? content.service.phone.name : "")
+            : content.service.phoneState === "none" ? strings.t("watch.phoneNone")
+            : content.service.phoneState === "missing" ? strings.t("watch.phoneMissing")
+            : strings.t("watch.phoneUnknown")
+          font.pixelSize: Style.font.bodySmall
+        }
+        Chip {
+          text: strings.t("watch.test")
+          iconText: "󰖉"
+          visible: host.hasService && content.service.phoneState !== "missing"
+          onClicked: if (content.service) content.service.sendTest()
+        }
+        Label {
+          anchors.verticalCenter: parent.verticalCenter
+          visible: host.hasService && content.service.sendResult !== ""
+          text: !visible ? "" : strings.t("watch." + content.service.sendResult)
+          color: content.service && content.service.sendResult === "failed" ? Commons.Color.urgent : Commons.Color.accent
+          font.pixelSize: Style.font.bodySmall
+        }
+      }
+      Label {
+        width: parent.width
+        visible: host.hasService && content.service.watchOn
+        text: strings.t("watch.hint")
+        color: Qt.darker(Commons.Color.popups.text, 1.35)
+        font.pixelSize: Style.font.caption
+      }
+
       PanelSectionHeader { text: strings.t("settings.equipment"); foreground: Commons.Color.popups.text }
       Flow {
         width: parent.width

@@ -69,5 +69,20 @@
   "water.undo": "Undo",
   "water.move": "While you are up, refill your glass or bottle.",
   "water.nudge": "Your last glass of water was over %1 h ago. Maybe now?",
-  "water.nudgeToday": "No water yet today. A glass while you are up?"
+  "water.nudgeToday": "No water yet today. A glass while you are up?",
+  "watch.title": "Watch (through the phone)",
+  "watch.off": "Off",
+  "watch.kdeconnect": "KDE Connect",
+  "watch.escalate": "When I don't respond",
+  "watch.always": "On every break",
+  "watch.test": "Send a test",
+  "watch.testMessage": "Breather: test. If your watch buzzed, it all works.",
+  "watch.phoneOk": "Phone: %1",
+  "watch.phoneNone": "No phone in reach. Pair one in OmaConnect.",
+  "watch.phoneMissing": "KDE Connect is not installed (OmaConnect's guide shows how).",
+  "watch.phoneUnknown": "Looking for the phone…",
+  "watch.sending": "Sending…",
+  "watch.sent": "Sent",
+  "watch.failed": "Could not send",
+  "watch.hint": "Buzzes once when a card has waited 3 min unanswered, or after a second snooze in a row. Never in focus mode, Do Not Disturb, or while you are away."
 }

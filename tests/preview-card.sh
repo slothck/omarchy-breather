@@ -59,6 +59,10 @@ ShellRoot {
     property bool waterDue: "${BREATHER_WATER_DUE:-}" === "1"
     property int minutesWithoutWater: 170
     function addWater(delta) {}
+    property bool watchOn: settings.watch.method !== "off"
+    property var phone: ({ id: "x", name: "Pixel" })
+    property string phoneState: "ok"
+    property string sendResult: ""
     property bool focusActive: false
     property bool resting: false
     property int restMinutes: 0

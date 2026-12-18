@@ -55,8 +55,84 @@ function defaultSettings() {
     links: {},
     videoApps: [],
     audioApps: [],
-    water: { enabled: true, glassMl: 250, goalGlasses: 0, nudgeMinutes: 150 }
+    water: { enabled: true, glassMl: 250, goalGlasses: 0, nudgeMinutes: 150 },
+    watch: defaultWatch()
   }
+}
+
+// The phone, and the watch that mirrors its notifications. Off unless chosen.
+function defaultWatch() {
+  return { method: "off", device: "", when: "escalate", escalateMinutes: 3, quietFrom: "", quietTo: "", duringDnd: false }
+}
+
+function cleanTime(v) {
+  var t = cleanString(v, 5)
+  var m = /^(\d{1,2}):(\d{2})$/.exec(t)
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return ""
+  return pad2(Number(m[1])) + ":" + m[2]
+}
+
+function normalizeWatch(raw) {
+  var w = isObject(raw) ? raw : {}
+  var d = defaultWatch()
+  var device = cleanString(w.device, 64)
+  return {
+    method: w.method === "kdeconnect" ? "kdeconnect" : "off",
+    device: /^[A-Za-z0-9_-]{1,64}$/.test(device) ? device : "",
+    when: w.when === "always" ? "always" : "escalate",
+    escalateMinutes: Math.round(clampNumber(w.escalateMinutes, 1, 30, d.escalateMinutes)),
+    quietFrom: cleanTime(w.quietFrom),
+    quietTo: cleanTime(w.quietTo),
+    duringDnd: w.duringDnd === true
+  }
+}
+
+function minuteOfDay(hhmm) {
+  return Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5))
+}
+
+// Quiet hours may run past midnight (21:00 to 08:00).
+function inQuietHours(watch, now) {
+  if (watch.quietFrom === "" || watch.quietTo === "") return false
+  var d = new Date(now)
+  var m = d.getHours() * 60 + d.getMinutes()
+  var from = minuteOfDay(watch.quietFrom)
+  var to = minuteOfDay(watch.quietTo)
+  if (from === to) return false
+  return from < to ? (m >= from && m < to) : (m >= from || m < to)
+}
+
+// Whether to buzz the watch now: the last step after the ring and the card,
+// once per break at most. ctx: { cardOpenSinceMs, snoozeStreak, buzzed,
+// focus, away, dnd }.
+function shouldBuzz(settings, ctx, now) {
+  var w = settings.watch
+  if (!w || w.method === "off") return false
+  if (ctx.buzzed || ctx.focus || ctx.away) return false
+  if (!(ctx.cardOpenSinceMs > 0)) return false
+  if (ctx.dnd && !w.duringDnd) return false
+  if (inQuietHours(w, now)) return false
+  if (w.when === "always") return true
+  if (ctx.snoozeStreak >= 2) return true
+  return now - ctx.cardOpenSinceMs >= w.escalateMinutes * 60000
+}
+
+// "id name" lines from kdeconnect-cli --id-name-only, then the device to use:
+// the chosen one when it is reachable, otherwise the first.
+function parseDevices(text) {
+  var out = []
+  var lines = String(text || "").split("\n")
+  for (var i = 0; i < lines.length && out.length < 20; i++) {
+    var m = /^([A-Za-z0-9_-]{1,64})\s+(.+)$/.exec(lines[i].trim())
+    if (m) out.push({ id: m[1], name: cleanString(m[2], 60) })
+  }
+  return out
+}
+
+function chooseDevice(devices, wanted) {
+  if (!devices || devices.length === 0) return null
+  for (var i = 0; i < devices.length; i++) if (devices[i].id === wanted) return devices[i]
+  return devices[0]
 }
 
 function normalizeAppList(raw) {
@@ -110,7 +186,8 @@ function normalizeSettings(raw) {
     links: {},
     videoApps: normalizeAppList(s.videoApps),
     audioApps: normalizeAppList(s.audioApps),
-    water: normalizeWater(s.water, d.water)
+    water: normalizeWater(s.water, d.water),
+    watch: normalizeWatch(s.watch)
   }
   var rawProfiles = isObject(s.profiles) ? s.profiles : {}
   out.profiles.home = normalizeProfile(rawProfiles.home, d.profiles.home)
@@ -166,7 +243,7 @@ function isVideoApp(identity, desktopEntry, settings) {
 }
 
 function defaultSession() {
-  return { workStartMs: 0, focusUntilMs: 0, snoozeUntilMs: 0, restSinceMs: 0, lastSeenMs: 0 }
+  return { workStartMs: 0, focusUntilMs: 0, snoozeUntilMs: 0, restSinceMs: 0, snoozeStreak: 0, lastSeenMs: 0 }
 }
 
 function defaultState() {
@@ -179,7 +256,7 @@ function normalizeState(raw) {
   out.breakCount = Math.round(clampNumber(s.breakCount, 0, 1e9, 0))
   out.lastWaterMs = clampNumber(s.lastWaterMs, 0, 1e14, 0)
   if (isObject(s.session)) {
-    var keys = ["workStartMs", "focusUntilMs", "snoozeUntilMs", "restSinceMs", "lastSeenMs"]
+    var keys = ["workStartMs", "focusUntilMs", "snoozeUntilMs", "restSinceMs", "snoozeStreak", "lastSeenMs"]
     for (var si = 0; si < keys.length; si++)
       out.session[keys[si]] = clampNumber(s.session[keys[si]], 0, 1e14, 0)
   }
@@ -535,7 +612,8 @@ if (typeof module !== "undefined") {
     activeProfile: activeProfile, isEligible: isEligible, chooseCategory: chooseCategory,
     pickExercise: pickExercise, resolveBand: resolveBand, repsFor: repsFor,
     makeHarder: makeHarder, resumeSession: resumeSession, isVideoApp: isVideoApp, record: record,
-    markSeen: markSeen, addWater: addWater, minutesWithoutWater: minutesWithoutWater, waterDue: waterDue, disable: disable, stats: stats,
+    markSeen: markSeen, shouldBuzz: shouldBuzz, inQuietHours: inQuietHours,
+    parseDevices: parseDevices, chooseDevice: chooseDevice, addWater: addWater, minutesWithoutWater: minutesWithoutWater, waterDue: waterDue, disable: disable, stats: stats,
     localized: localized, localizedList: localizedList, resolveLink: resolveLink
   }
 }

@@ -164,7 +164,7 @@ test("session: kept across a quick restart, new after a long gap", () => {
   const fresh = M.resumeSession({ workStartMs: NOW - 30 * 60000, focusUntilMs: NOW - 1, snoozeUntilMs: NOW + 5, lastSeenMs: NOW - 6 * 60000 }, NOW, brk)
   eq(fresh.workStartMs, NOW); eq(fresh.focusUntilMs, 0); eq(fresh.snoozeUntilMs, 0)
   eq(M.resumeSession(M.defaultState().session, NOW, brk).workStartMs, NOW)
-  eq(M.normalizeState({ session: { workStartMs: "x", lastSeenMs: 5 } }).session, { workStartMs: 0, focusUntilMs: 0, snoozeUntilMs: 0, restSinceMs: 0, lastSeenMs: 5 })
+  eq(M.normalizeState({ session: { workStartMs: "x", lastSeenMs: 5 } }).session, { workStartMs: 0, focusUntilMs: 0, snoozeUntilMs: 0, restSinceMs: 0, snoozeStreak: 0, lastSeenMs: 5 })
   eq(M.resumeSession({ workStartMs: NOW - 1000, restSinceMs: NOW - 900, lastSeenMs: NOW - 6 * 60000 }, NOW, brk).restSinceMs, 0)
 })
 
@@ -204,6 +204,41 @@ test("water: counts glasses, nudges after a long stretch without one", () => {
   const next = M.markSeen(st, tomorrow)
   eq(M.minutesWithoutWater(next, s, tomorrow + 30 * 60000), 30)
   eq(M.normalizeState(next).days[M.dayKey(NOW)].water, 1)
+})
+
+test("watch: off by default, buzzes once as the last step", () => {
+  eq(M.normalizeSettings({}).watch.method, "off")
+  const w = M.normalizeSettings({ watch: { method: "kdeconnect", device: "a b;rm", quietFrom: "21:00", quietTo: "8:00", escalateMinutes: 99 } })
+  eq(w.watch, { method: "kdeconnect", device: "", when: "escalate", escalateMinutes: 30, quietFrom: "21:00", quietTo: "08:00", duringDnd: false })
+  const s = M.normalizeSettings({ watch: { method: "kdeconnect" } })
+  const open = NOW - 60000
+  const ctx = { cardOpenSinceMs: open, snoozeStreak: 0, buzzed: false, focus: false, away: false, dnd: false }
+  assert(!M.shouldBuzz(M.normalizeSettings({}), Object.assign({}, ctx, { cardOpenSinceMs: NOW - 3600000 }), NOW))
+  assert(!M.shouldBuzz(s, ctx, NOW))                       // card open 1 min: not yet
+  assert(M.shouldBuzz(s, ctx, open + 3 * 60000))            // 3 min unanswered
+  assert(M.shouldBuzz(s, Object.assign({}, ctx, { snoozeStreak: 2 }), NOW))
+  for (const k of ["buzzed", "focus", "away", "dnd"])
+    assert(!M.shouldBuzz(s, Object.assign({}, ctx, { [k]: true }), open + 10 * 60000), k)
+  assert(!M.shouldBuzz(s, Object.assign({}, ctx, { cardOpenSinceMs: 0 }), NOW))
+  const always = M.normalizeSettings({ watch: { method: "kdeconnect", when: "always", duringDnd: true } })
+  assert(M.shouldBuzz(always, Object.assign({}, ctx, { dnd: true }), NOW))
+})
+
+test("watch: quiet hours, also past midnight", () => {
+  const w = M.normalizeSettings({ watch: { quietFrom: "21:00", quietTo: "08:00" } }).watch
+  const at = (h, m) => new Date(2026, 11, 18, h, m).getTime()
+  assert(M.inQuietHours(w, at(22, 0))); assert(M.inQuietHours(w, at(7, 59)))
+  assert(!M.inQuietHours(w, at(8, 0))); assert(!M.inQuietHours(w, at(14, 0)))
+  const day = M.normalizeSettings({ watch: { quietFrom: "12:00", quietTo: "13:00" } }).watch
+  assert(M.inQuietHours(day, at(12, 30))); assert(!M.inQuietHours(day, at(13, 30)))
+})
+
+test("watch: devices from kdeconnect-cli, the chosen one when reachable", () => {
+  const list = M.parseDevices("71e46b2c Pixel 11\nlonely\n  \nabc_123 Tablet\n")
+  eq(list, [{ id: "71e46b2c", name: "Pixel 11" }, { id: "abc_123", name: "Tablet" }])
+  eq(M.chooseDevice(list, "abc_123").name, "Tablet")
+  eq(M.chooseDevice(list, "gone").name, "Pixel 11")
+  eq(M.chooseDevice([], ""), null)
 })
 
 if (failures) { console.log(failures + " failed"); process.exit(1) }
