@@ -84,5 +84,16 @@
   "watch.sending": "Sending…",
   "watch.sent": "Sent",
   "watch.failed": "Could not send",
-  "watch.hint": "Buzzes once when a card has waited 3 min unanswered, or after a second snooze in a row. Never in focus mode, Do Not Disturb, or while you are away."
+  "watch.hint": "Buzzes once when a card has waited 3 min unanswered, or after a second snooze in a row. Never in focus mode, Do Not Disturb, or while you are away.",
+  "windDown.title": "Time to wind down",
+  "windDown.caption": "Evening  ·  about 5 min",
+  "windDown.step1": "Write down where you left off and what comes first tomorrow, so your head doesn't have to keep it overnight.",
+  "windDown.step2": "The kitchen is closed. If a snack calls, have a glass of water or tea first.",
+  "windDown.step3": "Close the computer within half an hour.",
+  "windDown.evidence": "Scullin et al. 2018, a sleep lab study: 5 minutes writing tomorrow's to-do list before bed meant falling asleep sooner",
+  "windDown.finish": "Done for today",
+  "windDown.later": "In 30 min",
+  "windDown.skip": "Not today",
+  "windDown.setting": "Evening wind-down",
+  "windDown.off": "Off"
 }

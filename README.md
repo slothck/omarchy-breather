@@ -1,6 +1,7 @@
 # Breather
 
-Gentle active breaks for the Omarchy shell.
+A break coach for the Omarchy shell: it tells you not just when to take a
+break, but what to do with it.
 
 A small ring on the bar fills while you work. When a break is due it pulses
 softly, and at the next lull in your typing a card slides out of it with one
@@ -34,6 +35,12 @@ keyboard and never covers the screen: **Done**, **In 10 min** or **Skip**.
   a change-of-position break suggests refilling your glass, **Glass of water**
   counts one, and after 2½ hours without a glass the next break card says so.
   The status card shows today's glasses, with no goal unless you set one.
+- **Evening wind-down**: at 22:30 (or your own time) a card asks you to wrap
+  up the day: write down where you left off and what comes first tomorrow,
+  close the kitchen, close the computer within half an hour. **Done for
+  today** makes the rest of the evening's breaks calm ones; **In 30 min** and
+  **Not today** are there too. Choose the time or switch it off on the status
+  card.
 - Your watch can buzz, through your phone, as the last step: once per break,
   when a card has waited 3 minutes unanswered or after a second snooze in a
   row. Never in focus mode, Do Not Disturb, quiet hours, or while you are
@@ -56,6 +63,9 @@ Each exercise carries a short note when it rests on a study:
   (Stamatakis et al. 2022, observational).
 - 5 minutes of cyclic sighing improved mood more than 5 minutes of meditation
   (Balban et al. 2023).
+- 5 minutes writing tomorrow's to-do list before bed meant falling asleep
+  sooner than writing about the day's finished tasks (Scullin et al. 2018,
+  sleep lab study); the evening wind-down starts with it.
 - There is no single correct posture; changing position is what matters
   (Slater et al. 2019).
 
@@ -73,7 +83,7 @@ Update it later with `omarchy plugin update ck2nb.breather`.
 ## Settings
 
 Click the ring for today's breaks, the place you are (home or office, each
-with its own equipment), and the time between breaks. Everything else lives in
+with its own equipment), the time between breaks, and the evening wind-down. Everything else lives in
 `~/.config/breather/settings.json`:
 
 ```json
@@ -96,7 +106,8 @@ with its own equipment), and the time between breaks. Everything else lives in
   "audioApps": [],
   "water": { "enabled": true, "glassMl": 250, "goalGlasses": 0, "nudgeMinutes": 150 },
   "watch": { "method": "off", "device": "", "when": "escalate", "escalateMinutes": 3,
-             "quietFrom": "", "quietTo": "", "duringDnd": false }
+             "quietFrom": "", "quietTo": "", "duringDnd": false },
+  "windDown": { "enabled": true, "at": "22:30" }
 }
 ```
 
@@ -118,6 +129,8 @@ with its own equipment), and the time between breaks. Everything else lives in
   "8 glasses" rule in the research: for healthy adults EFSA puts total water at
   about 2.0 l a day for women and 2.5 l for men, a fifth of it from food.
 
+- `windDown`: `at` is any time as `21:45`; an evening runs until 5 in the
+  morning, so a card after midnight still belongs to it.
 - `watch`: `method` is `off` or `kdeconnect`; `device` a KDE Connect device
   id (empty: the first phone in reach); `when` is `escalate` or `always`;
   `quietFrom` and `quietTo` as `21:00` and `08:00`; `duringDnd: true` lets it
@@ -151,6 +164,7 @@ omarchy-shell breather endFocus
 omarchy-shell breather rest       # taking a break; endRest to come back
 omarchy-shell breather water      # one glass of water
 omarchy-shell breather watchTest  # a test message to the phone
+omarchy-shell breather windDown   # the evening card now
 omarchy-shell breather done      # or snooze, skip, while a card is open
 omarchy-shell breather status
 ```

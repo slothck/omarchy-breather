@@ -53,11 +53,12 @@ BarWidget {
     return w && w.screen ? String(w.screen.name) : ""
   }
   readonly property bool onFocusedScreen: !Hyprland.focusedMonitor || Hyprland.focusedMonitor.name === screenName
-  readonly property bool cardActive: hasService && service.cardOpen
+  readonly property bool windDownActive: hasService && !!service.windDownOpen
+  readonly property bool cardActive: hasService && (service.cardOpen || windDownActive)
   readonly property bool breakVisible: cardActive && onFocusedScreen && !underFullscreen
     && !(bar && bar.sessionLocked) && service.nowMs >= suppressedUntil
   readonly property bool cardShown: popupOpen || breakVisible
-  readonly property string view: cardActive && !statusRequested ? "break" : "status"
+  readonly property string view: !cardActive || statusRequested ? "status" : windDownActive ? "winddown" : "break"
   readonly property bool waitingForLull: hasService && service.due && !service.cardOpen
 
   readonly property var exercise: hasService ? service.currentExercise : null
@@ -82,6 +83,7 @@ BarWidget {
     if (!hasService) return "󰝦"
     if (service.resting) return "󰅶"
     if (service.focusActive) return "󰒲"
+    if (service.windDownOpen) return "󰖔"
     if (service.due || service.cardOpen) return "󰳑"
     var p = service.progress
     if (p < 1 / 16) return "󰝦"
@@ -93,6 +95,7 @@ BarWidget {
     if (!service.ready) return strings.t("status.starting")
     if (service.resting) return strings.t("status.resting").arg(Commons.I18n.formatNumber(service.restMinutes))
     if (service.focusActive) return strings.t("status.focus").arg(Commons.I18n.formatNumber(service.minutesLeft))
+    if (service.windDownOpen) return strings.t("windDown.title")
     if (service.due || service.cardOpen) return strings.t("status.due")
     if (service.snoozed) return strings.t("status.snoozed").arg(Commons.I18n.formatNumber(service.minutesLeft))
     return strings.t("status.next").arg(Commons.I18n.formatNumber(service.minutesLeft))

@@ -8,6 +8,7 @@
 #
 #   tests/preview-card.sh break band_lateral_raise out.png [note]
 #   tests/preview-card.sh status - out.png
+#   tests/preview-card.sh winddown - out.png
 set -uo pipefail
 
 view=${1:-break}
@@ -73,6 +74,7 @@ ShellRoot {
     property bool videoPlaying: "${BREATHER_VIDEO:-}" === "1"
     property bool due: false
     property bool cardOpen: "$view" === "break"
+    property bool windDownOpen: "$view" === "winddown"
     property real nowMs: Date.now()
   }
 
@@ -83,7 +85,7 @@ ShellRoot {
     property string view: "$view"
     property string cardNote: "$note"
     property var exercise: svc.currentExercise
-    property bool cardActive: svc.cardOpen
+    property bool cardActive: svc.cardOpen || svc.windDownOpen
     property bool cardShown: true
     property bool popupOpen: false
     property bool statusRequested: false

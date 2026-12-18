@@ -59,6 +59,9 @@ Item {
   property real awayStartMs: 0
   property real dueSinceMs: 0
   property bool cardOpen: false
+  // The evening card asking you to wrap up the day.
+  property bool windDownOpen: false
+  property real windDownDueSinceMs: 0
   property string currentId: ""
   property string currentCategory: ""
   property real cardOpenSinceMs: 0
@@ -87,6 +90,8 @@ Item {
     return Math.max(0, Math.ceil((workSeconds - elapsedSeconds) / 60))
   }
   readonly property var stats: Model.stats(store, nowMs)
+  readonly property bool windDownDue: ready && Model.windDownDue(settings, store, nowMs)
+  readonly property bool windingDown: Model.windingDown(settings, store, nowMs)
   readonly property bool waterEnabled: settings.water.enabled
   readonly property int minutesWithoutWater: Model.minutesWithoutWater(store, settings, nowMs)
   readonly property bool waterDue: Model.waterDue(store, settings, nowMs)
@@ -286,6 +291,7 @@ Item {
     }
     if (focusActive === false && session.focusUntilMs > 0) updateSession({ focusUntilMs: 0 })
     if (now - session.lastSeenMs >= 5 * 60000) updateSession({})
+    maybeOpenWindDown()
     maybeOpenCard()
     maybeBuzz()
   }
@@ -318,13 +324,13 @@ Item {
     // A playing video holds an inhibitor; the lull we want is in the typing.
     respectInhibitors: false
     onIsIdleChanged: {
-      if (isIdle) root.maybeOpenCard()
+      if (isIdle) { root.maybeOpenWindDown(); root.maybeOpenCard() }
       else root.endRestOnReturn()
     }
   }
 
   function maybeOpenCard() {
-    if (!due || cardOpen) return
+    if (!due || cardOpen || windDownOpen) return
     var waited = dueSinceMs > 0 ? Date.now() - dueSinceMs : 0
     if (pauseMonitor.isIdle || waited >= forceShowAfterMs) openCard()
   }
@@ -337,7 +343,9 @@ Item {
   }
 
   function pick(excludeId) {
-    var choice = Model.pickExercise(library, settings, store, Date.now(), { excludeId: excludeId })
+    // Once you have wound down for the evening, only calm breaks.
+    var choice = Model.pickExercise(library, settings, store, Date.now(),
+      { excludeId: excludeId, category: windingDown ? "calm" : "" })
     currentId = choice ? choice.exercise.id : ""
     currentCategory = choice ? choice.category : ""
   }
@@ -465,6 +473,48 @@ Item {
     maybeOpenCard()
   }
 
+  // ------------------------------------------------------------ wind-down
+
+  // At the evening's time, at the next lull while you are at the computer:
+  // not over a break card, in focus time, on a break or while you are away.
+  function maybeOpenWindDown() {
+    if (!windDownDue || windDownOpen || cardOpen || focusActive || resting || awayMonitor.isIdle) {
+      if (!windDownDue) windDownDueSinceMs = 0
+      return
+    }
+    var now = Date.now()
+    if (windDownDueSinceMs === 0) windDownDueSinceMs = now
+    if (pauseMonitor.isIdle || now - windDownDueSinceMs >= forceShowAfterMs) openWindDown()
+  }
+
+  function openWindDown() {
+    windDownOpen = true
+    windDownDueSinceMs = 0
+  }
+
+  // Done for today: the work clock starts again, and the evening's breaks
+  // are calm ones.
+  function windDownFinish() {
+    var now = Date.now()
+    nowMs = now
+    windDownOpen = false
+    store = Model.recordWindDown(store, "done", now)
+    restartWork(now)
+  }
+
+  function windDownLater() {
+    windDownOpen = false
+    updateSession({ windDownSnoozeUntilMs: Date.now() + 30 * 60000 })
+  }
+
+  function windDownSkip() {
+    var now = Date.now()
+    nowMs = now
+    windDownOpen = false
+    store = Model.recordWindDown(store, "skipped", now)
+    saveState()
+  }
+
   // ------------------------------------------------------------ watch
 
   function maybeBuzz() {
@@ -552,6 +602,13 @@ Item {
     if (key === "method" && value !== "off") refreshPhones()
   }
 
+  // "" switches the evening card off; a time "HH:MM" sets it.
+  function setWindDown(at) {
+    var next = Model.normalizeSettings(settings)
+    next.windDown = at === "" ? { enabled: false, at: next.windDown.at } : { enabled: true, at: at }
+    setSettings(next)
+  }
+
   function setProfile(name) {
     var next = Model.normalizeSettings(settings)
     next.profile = name
@@ -593,6 +650,7 @@ Item {
     function water(): void { root.addWater(1) }
     function watchTest(): void { root.sendTest() }
     function endRest(): void { root.endRest() }
+    function windDown(): void { if (!root.cardOpen) root.openWindDown() }
     function done(): void { if (root.cardOpen) root.done() }
     function snooze(): void { if (root.cardOpen) root.snooze() }
     function skip(): void { if (root.cardOpen) root.skip() }
@@ -603,6 +661,10 @@ Item {
         workMinutes: root.settings.workMinutes,
         due: root.due,
         cardOpen: root.cardOpen,
+        windDownOpen: root.windDownOpen,
+        windDownDue: root.windDownDue,
+        windingDown: root.windingDown,
+        windDownAt: root.settings.windDown.enabled ? root.settings.windDown.at : "",
         focus: root.focusActive,
         snoozed: root.snoozed,
         resting: root.resting,

@@ -164,7 +164,7 @@ test("session: kept across a quick restart, new after a long gap", () => {
   const fresh = M.resumeSession({ workStartMs: NOW - 30 * 60000, focusUntilMs: NOW - 1, snoozeUntilMs: NOW + 5, lastSeenMs: NOW - 6 * 60000 }, NOW, brk)
   eq(fresh.workStartMs, NOW); eq(fresh.focusUntilMs, 0); eq(fresh.snoozeUntilMs, 0)
   eq(M.resumeSession(M.defaultState().session, NOW, brk).workStartMs, NOW)
-  eq(M.normalizeState({ session: { workStartMs: "x", lastSeenMs: 5 } }).session, { workStartMs: 0, focusUntilMs: 0, snoozeUntilMs: 0, restSinceMs: 0, snoozeStreak: 0, lastSeenMs: 5 })
+  eq(M.normalizeState({ session: { workStartMs: "x", lastSeenMs: 5 } }).session, { workStartMs: 0, focusUntilMs: 0, snoozeUntilMs: 0, restSinceMs: 0, snoozeStreak: 0, lastSeenMs: 5, windDownSnoozeUntilMs: 0 })
   eq(M.resumeSession({ workStartMs: NOW - 1000, restSinceMs: NOW - 900, lastSeenMs: NOW - 6 * 60000 }, NOW, brk).restSinceMs, 0)
 })
 
@@ -297,6 +297,47 @@ test("pixels: every pictogram lights cells on the grid, bands in the highlight",
   for (let i = 0; i < raise.length; i += 4) if (raise[i + 2] === 4) bands++
   assert(bands > 20, "the band shows")
   eq(JSON.stringify(M.pictogramPixels(pics.cat_cow, 0.3, 35)), JSON.stringify(M.pictogramPixels(pics.cat_cow, 0.3, 35)))
+})
+
+test("wind-down: due once an evening, after its time, until 5 in the morning", () => {
+  const at = (d, h, m) => new Date(2026, 11, d, h, m).getTime()
+  const settings = M.normalizeSettings({})
+  eq(settings.windDown, { enabled: true, at: "22:30" })
+  eq(M.normalizeSettings({ windDown: { enabled: false, at: "25:00" } }).windDown, { enabled: false, at: "22:30" })
+  let state = M.defaultState()
+  assert(!M.windDownDue(settings, state, at(18, 22, 29)), "not before its time")
+  assert(M.windDownDue(settings, state, at(18, 22, 30)), "due at its time")
+  assert(M.windDownDue(settings, state, at(19, 1, 30)), "still due after midnight")
+  assert(!M.windDownDue(settings, state, at(19, 5, 0)), "a new day at 5")
+  assert(!M.windDownDue(settings, state, at(18, 15, 0)), "not in the afternoon")
+  eq(M.eveningKey(at(19, 1, 30)), "2026-12-18")
+
+  // Later: snoozed until then, due again after.
+  state.session.windDownSnoozeUntilMs = at(18, 23, 0)
+  assert(!M.windDownDue(settings, state, at(18, 22, 45)), "snoozed")
+  assert(M.windDownDue(settings, state, at(18, 23, 1)), "due after the snooze")
+
+  // Done: not due again that evening, breaks turn calm, gone by morning.
+  const done = M.recordWindDown(state, "done", at(19, 0, 10))
+  eq(done.days["2026-12-18"].windDown, "done")
+  eq(done.session.windDownSnoozeUntilMs, 0)
+  assert(!M.windDownDue(settings, done, at(18, 23, 30)), "not again after done")
+  assert(M.windingDown(settings, done, at(19, 1, 0)), "calm breaks after done")
+  assert(!M.windingDown(settings, done, at(19, 9, 0)), "a new day in the morning")
+  assert(M.windDownDue(settings, done, at(19, 22, 40)), "due the next evening")
+
+  // Not today: no card, and breaks stay as they are.
+  const skipped = M.recordWindDown(M.defaultState(), "skipped", at(18, 22, 40))
+  assert(!M.windDownDue(settings, skipped, at(18, 23, 0)) && !M.windingDown(settings, skipped, at(18, 23, 0)))
+
+  // It survives a save and load; switched off, never due.
+  eq(M.normalizeState(JSON.parse(JSON.stringify(done))).days["2026-12-18"].windDown, "done")
+  const off = M.normalizeSettings({ windDown: { enabled: false } })
+  assert(!M.windDownDue(off, M.defaultState(), at(18, 23, 0)))
+
+  // An early time works across the 5 o'clock edge.
+  const early = M.normalizeSettings({ windDown: { at: "21:00" } })
+  assert(M.windDownDue(early, M.defaultState(), at(18, 21, 0)) && !M.windDownDue(early, M.defaultState(), at(18, 20, 59)))
 })
 
 if (failures) { console.log(failures + " failed"); process.exit(1) }

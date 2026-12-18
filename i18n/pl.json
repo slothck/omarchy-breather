@@ -84,5 +84,16 @@
   "watch.sending": "Wysyłam…",
   "watch.sent": "Wysłane",
   "watch.failed": "Nie udało się wysłać",
-  "watch.hint": "Zawibruje raz, gdy karta czeka 3 min bez odpowiedzi albo po drugim odłożeniu z rzędu. Nigdy w skupieniu, w trybie Nie przeszkadzać ani gdy nie ma Cię przy komputerze."
+  "watch.hint": "Zawibruje raz, gdy karta czeka 3 min bez odpowiedzi albo po drugim odłożeniu z rzędu. Nigdy w skupieniu, w trybie Nie przeszkadzać ani gdy nie ma Cię przy komputerze.",
+  "windDown.title": "Czas się wyciszyć",
+  "windDown.caption": "Wieczór  ·  ok. 5 min",
+  "windDown.step1": "Zapisz, na czym stanęło, i co jutro zrobisz jako pierwsze. Głowa nie musi tego pilnować w nocy.",
+  "windDown.step2": "Kuchnia zamknięta. Jeśli ciągnie do przekąski, najpierw szklanka wody albo herbata.",
+  "windDown.step3": "Zamknij komputer w ciągu pół godziny.",
+  "windDown.evidence": "Scullin i in. 2018, badanie snu w laboratorium: 5 minut spisywania zadań na jutro przed snem skróciło zasypianie",
+  "windDown.finish": "Kończę na dziś",
+  "windDown.later": "Za 30 min",
+  "windDown.skip": "Nie dziś",
+  "windDown.setting": "Wieczorne wyciszenie",
+  "windDown.off": "Wyłączone"
 }

@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "id": "ck2nb.breather",
   "name": "Breather",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "author": "ck2nb",
   "license": "MIT",
   "homepage": "https://github.com/slothck/omarchy-breather",
-  "description": "Gentle active breaks: a ring on the bar fills while you work, and at a lull in your typing a small card offers one short exercise chosen for the equipment you have.",
+  "description": "A break coach: not just when to take a break but what to do with it. At a lull in your typing, one short exercise for the equipment you have; water along the way; an evening wind-down.",
   "kinds": [
     "service",
     "bar-widget"

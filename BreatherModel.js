@@ -56,8 +56,19 @@ function defaultSettings() {
     videoApps: [],
     audioApps: [],
     water: { enabled: true, glassMl: 250, goalGlasses: 0, nudgeMinutes: 150 },
-    watch: defaultWatch()
+    watch: defaultWatch(),
+    windDown: defaultWindDown()
   }
+}
+
+// The evening card that asks you to wrap up the day.
+function defaultWindDown() {
+  return { enabled: true, at: "22:30" }
+}
+
+function normalizeWindDown(raw) {
+  var w = isObject(raw) ? raw : {}
+  return { enabled: w.enabled !== false, at: cleanTime(w.at) || defaultWindDown().at }
 }
 
 // The phone, and the watch that mirrors its notifications. Off unless chosen.
@@ -187,7 +198,8 @@ function normalizeSettings(raw) {
     videoApps: normalizeAppList(s.videoApps),
     audioApps: normalizeAppList(s.audioApps),
     water: normalizeWater(s.water, d.water),
-    watch: normalizeWatch(s.watch)
+    watch: normalizeWatch(s.watch),
+    windDown: normalizeWindDown(s.windDown)
   }
   var rawProfiles = isObject(s.profiles) ? s.profiles : {}
   out.profiles.home = normalizeProfile(rawProfiles.home, d.profiles.home)
@@ -243,7 +255,7 @@ function isVideoApp(identity, desktopEntry, settings) {
 }
 
 function defaultSession() {
-  return { workStartMs: 0, focusUntilMs: 0, snoozeUntilMs: 0, restSinceMs: 0, snoozeStreak: 0, lastSeenMs: 0 }
+  return { workStartMs: 0, focusUntilMs: 0, snoozeUntilMs: 0, restSinceMs: 0, snoozeStreak: 0, lastSeenMs: 0, windDownSnoozeUntilMs: 0 }
 }
 
 function defaultState() {
@@ -256,7 +268,7 @@ function normalizeState(raw) {
   out.breakCount = Math.round(clampNumber(s.breakCount, 0, 1e9, 0))
   out.lastWaterMs = clampNumber(s.lastWaterMs, 0, 1e14, 0)
   if (isObject(s.session)) {
-    var keys = ["workStartMs", "focusUntilMs", "snoozeUntilMs", "restSinceMs", "snoozeStreak", "lastSeenMs"]
+    var keys = ["workStartMs", "focusUntilMs", "snoozeUntilMs", "restSinceMs", "snoozeStreak", "lastSeenMs", "windDownSnoozeUntilMs"]
     for (var si = 0; si < keys.length; si++)
       out.session[keys[si]] = clampNumber(s.session[keys[si]], 0, 1e14, 0)
   }
@@ -272,6 +284,7 @@ function normalizeState(raw) {
         natural: Math.round(clampNumber(src.natural, 0, 1000, 0)),
         water: Math.round(clampNumber(src.water, 0, 100, 0)),
         firstMs: clampNumber(src.firstMs, 0, 1e14, 0),
+        windDown: src.windDown === "done" || src.windDown === "skipped" ? src.windDown : "",
         byCategory: {}
       }
       if (isObject(src.byCategory)) {
@@ -510,7 +523,7 @@ function record(state, kind, ex, category, now) {
 }
 
 function emptyDay(now) {
-  return { done: 0, skipped: 0, snoozed: 0, natural: 0, water: 0, firstMs: now, byCategory: {} }
+  return { done: 0, skipped: 0, snoozed: 0, natural: 0, water: 0, firstMs: now, windDown: "", byCategory: {} }
 }
 
 // Notes the first moment of the day at the computer, the start of the
@@ -551,6 +564,56 @@ function minutesWithoutWater(state, settings, now) {
 function waterDue(state, settings, now) {
   var m = minutesWithoutWater(state, settings, now)
   return m >= 0 && m >= settings.water.nudgeMinutes
+}
+
+// ------------------------------------------------------------ wind-down
+//
+// An evening runs until 5 in the morning: a late night still belongs to the
+// day it started on, and its wind-down is kept under that day.
+
+var EVENING_ENDS_MINUTE = 5 * 60
+
+function eveningKey(now) {
+  return dayKey(now - EVENING_ENDS_MINUTE * 60000)
+}
+
+function eveningMinute(minute) {
+  return (minute - EVENING_ENDS_MINUTE + 1440) % 1440
+}
+
+// Whether the wind-down time has come this evening.
+function windDownPassed(settings, now) {
+  var w = settings.windDown
+  if (!w || !w.enabled) return false
+  var d = new Date(now)
+  return eveningMinute(d.getHours() * 60 + d.getMinutes()) >= eveningMinute(minuteOfDay(w.at))
+}
+
+// "done", "skipped" or "" for this evening.
+function windDownResult(state, now) {
+  var entry = state.days[eveningKey(now)]
+  return entry && entry.windDown ? entry.windDown : ""
+}
+
+function windDownDue(settings, state, now) {
+  return windDownPassed(settings, now) && windDownResult(state, now) === ""
+    && !(state.session.windDownSnoozeUntilMs > now)
+}
+
+// After "I'm done for today" the evening's breaks are calm ones.
+function windingDown(settings, state, now) {
+  return windDownPassed(settings, now) && windDownResult(state, now) === "done"
+}
+
+function recordWindDown(state, result, now) {
+  var next = copy(state)
+  var key = eveningKey(now)
+  var entry = next.days[key] || emptyDay(now)
+  entry.windDown = result === "done" ? "done" : "skipped"
+  next.days[key] = entry
+  next.session.windDownSnoozeUntilMs = 0
+  next.days = pruneDays(next.days, now)
+  return next
 }
 
 function disable(state, id) {
@@ -1001,6 +1064,8 @@ if (typeof module !== "undefined") {
     makeHarder: makeHarder, resumeSession: resumeSession, isVideoApp: isVideoApp, record: record,
     markSeen: markSeen, shouldBuzz: shouldBuzz, inQuietHours: inQuietHours,
     parseDevices: parseDevices, chooseDevice: chooseDevice,
+    windDownDue: windDownDue, windingDown: windingDown, windDownPassed: windDownPassed,
+    windDownResult: windDownResult, recordWindDown: recordWindDown, eveningKey: eveningKey,
     PICTO: PICTO, pictogramPose: pictogramPose, solveLimb: solveLimb, pictogramPixels: pictogramPixels, addWater: addWater, minutesWithoutWater: minutesWithoutWater, waterDue: waterDue, disable: disable, stats: stats,
     localized: localized, localizedList: localizedList, resolveLink: resolveLink
   }

@@ -14,7 +14,10 @@ Item {
   property var host: null
   readonly property var service: host ? host.service : null
 
-  implicitHeight: host && host.view === "break" ? breakView.implicitHeight : statusView.implicitHeight
+  implicitHeight: !host ? 0
+    : host.view === "break" ? breakView.implicitHeight
+    : host.view === "winddown" ? windDownView.implicitHeight
+    : statusView.implicitHeight
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
@@ -251,6 +254,111 @@ Item {
     }
   }
 
+  // ---------------------------------------------------- wind-down view
+  Column {
+    id: windDownView
+    visible: host.view === "winddown"
+    width: parent.width
+    spacing: Style.spacing.lg
+
+    Row {
+      width: parent.width
+      spacing: Style.spacing.xl
+
+      Text {
+        textFormat: Text.PlainText
+        anchors.verticalCenter: parent.verticalCenter
+        text: "󰖔"
+        color: Commons.Color.accent
+        font.family: Style.font.family
+        font.pixelSize: Style.font.display
+      }
+
+      Column {
+        width: parent.width - Style.font.display * 1.6
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: Style.spacing.xxs
+
+        Label {
+          width: parent.width
+          text: strings.t("windDown.caption")
+          color: Commons.Color.accent
+          font.pixelSize: Style.font.caption
+          font.bold: true
+        }
+        Label {
+          width: parent.width
+          text: strings.t("windDown.title")
+          font.pixelSize: Style.font.heading
+          font.bold: true
+        }
+      }
+    }
+
+    Column {
+      width: parent.width
+      spacing: Style.spacing.sm
+      Repeater {
+        model: ["windDown.step1", "windDown.step2", "windDown.step3"]
+        Label {
+          width: parent.width
+          text: (index + 1) + ".  " + strings.t(modelData)
+        }
+      }
+    }
+
+    Label {
+      width: parent.width
+      text: strings.t("card.evidence") + ": " + strings.t("windDown.evidence")
+      color: Qt.alpha(Commons.Color.popups.text, 0.7)
+      font.pixelSize: Style.font.caption
+    }
+
+    Label {
+      width: parent.width
+      visible: host.cardNote !== ""
+      text: host.cardNote
+      color: Commons.Color.accent
+      font.pixelSize: Style.font.bodySmall
+    }
+
+    Row {
+      spacing: Style.spacing.md
+      Button {
+        text: strings.t("windDown.finish")
+        iconText: "󰖔"
+        bordered: true
+        selected: true
+        foreground: Commons.Color.popups.text
+        onClicked: if (content.service) content.service.windDownFinish()
+      }
+      Button {
+        text: strings.t("windDown.later")
+        bordered: true
+        foreground: Commons.Color.popups.text
+        onClicked: if (content.service) content.service.windDownLater()
+      }
+      Button {
+        text: strings.t("windDown.skip")
+        bordered: true
+        foreground: Commons.Color.popups.text
+        onClicked: if (content.service) content.service.windDownSkip()
+      }
+    }
+
+    Chip {
+      text: strings.t("water.add")
+      iconText: "󰆫"
+      visible: host.hasService && content.service.waterEnabled
+      onClicked: {
+        if (!content.service) return
+        content.service.addWater(1)
+        var n = content.service.stats.todayWater
+        host.cardNote = strings.tn("water.added", n).arg(Commons.I18n.formatNumber(n))
+      }
+    }
+  }
+
   // ---------------------------------------------------- status view
   Column {
     id: statusView
@@ -402,6 +510,21 @@ Item {
         foreground: Commons.Color.popups.text
         focusable: false
         onChanged: function(value) { if (content.service) content.service.setWorkMinutes(Number(value)) }
+      }
+
+      PanelSectionHeader { text: strings.t("windDown.setting"); foreground: Commons.Color.popups.text }
+      ButtonGroup {
+        readonly property var wind: host.hasService ? content.service.settings.windDown : { enabled: true, at: "22:30" }
+        // The usual times, and your own when the settings file has another.
+        options: {
+          var times = ["22:00", "22:30", "23:00", "23:30"]
+          if (times.indexOf(wind.at) === -1) times.push(wind.at)
+          return [{ value: "", label: strings.t("windDown.off") }].concat(times.map(function(t) { return { value: t, label: t } }))
+        }
+        value: wind.enabled ? wind.at : ""
+        foreground: Commons.Color.popups.text
+        focusable: false
+        onChanged: function(value) { if (content.service) content.service.setWindDown(value) }
       }
 
       PanelSectionHeader { text: strings.t("watch.title"); foreground: Commons.Color.popups.text }
