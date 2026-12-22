@@ -176,7 +176,8 @@ Item {
       font.pixelSize: Style.font.bodySmall
     }
 
-    Row {
+    Flow {
+      width: parent.width
       spacing: Style.spacing.md
       Button {
         text: strings.t("card.done")
@@ -322,7 +323,8 @@ Item {
       font.pixelSize: Style.font.bodySmall
     }
 
-    Row {
+    Flow {
+      width: parent.width
       spacing: Style.spacing.md
       Button {
         text: strings.t("windDown.finish")
@@ -417,15 +419,19 @@ Item {
       font.pixelSize: Style.font.caption
     }
 
-    Row {
+    Flow {
+      width: parent.width
       spacing: Style.spacing.sm
       visible: host.hasService && content.service.waterEnabled
       Label {
-        anchors.verticalCenter: parent.verticalCenter
-        text: "󰆫  " + content.waterText() + "   "
+        height: waterPlus.height
+        verticalAlignment: Text.AlignVCenter
+        wrapMode: Text.NoWrap
+        text: "󰆫  " + content.waterText() + "  "
         font.pixelSize: Style.font.bodySmall
       }
       Chip {
+        id: waterPlus
         text: "+1"
         onClicked: if (content.service) content.service.addWater(1)
       }
@@ -484,10 +490,21 @@ Item {
 
     PanelSeparator { visible: host.hasService; foreground: Commons.Color.popups.text }
 
+    // The settings fold away so the card fits a short screen; the header
+    // opens them.
+    Button {
+      visible: host.hasService
+      text: strings.t("settings.title")
+      iconText: host.settingsOpen ? "󰅀" : Commons.I18n.rightToLeft ? "󰅁" : "󰅂"
+      foreground: Commons.Color.popups.text
+      horizontalPadding: 0
+      onClicked: host.settingsOpen = !host.settingsOpen
+    }
+
     Column {
       width: parent.width
       spacing: Style.spacing.md
-      visible: host.hasService
+      visible: host.hasService && host.settingsOpen
 
       PanelSectionHeader { text: strings.t("settings.place"); foreground: Commons.Color.popups.text }
       ButtonGroup {
@@ -549,11 +566,14 @@ Item {
         focusable: false
         onChanged: function(value) { if (content.service) content.service.setWatch("when", value) }
       }
-      Row {
+      Flow {
+        width: parent.width
         visible: host.hasService && content.service.watchOn
         spacing: Style.spacing.sm
         Label {
-          anchors.verticalCenter: parent.verticalCenter
+          height: watchTest.height
+          verticalAlignment: Text.AlignVCenter
+          wrapMode: Text.NoWrap
           text: !host.hasService ? ""
             : content.service.phoneState === "ok" ? strings.t("watch.phoneOk").arg(content.service.phone ? content.service.phone.name : "")
             : content.service.phoneState === "none" ? strings.t("watch.phoneNone")
@@ -562,13 +582,16 @@ Item {
           font.pixelSize: Style.font.bodySmall
         }
         Chip {
+          id: watchTest
           text: strings.t("watch.test")
           iconText: "󰖉"
           visible: host.hasService && content.service.phoneState !== "missing"
           onClicked: if (content.service) content.service.sendTest()
         }
         Label {
-          anchors.verticalCenter: parent.verticalCenter
+          height: watchTest.height
+          verticalAlignment: Text.AlignVCenter
+          wrapMode: Text.NoWrap
           visible: host.hasService && content.service.sendResult !== ""
           text: !visible ? "" : strings.t("watch." + content.service.sendResult)
           color: content.service && content.service.sendResult === "failed" ? Commons.Color.urgent : Commons.Color.accent
@@ -610,7 +633,6 @@ Item {
         Chip {
           text: strings.t("settings.openFile")
           iconText: "󰈙"
-          anchors.verticalCenter: parent.verticalCenter
           onClicked: {
             if (content.service) content.service.openSettingsFile()
             host.popupOpen = false

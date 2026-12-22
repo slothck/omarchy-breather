@@ -4,7 +4,8 @@
 # your Breather settings; set XDG_CONFIG_HOME to use others, and
 # OMARCHY_LANGUAGE_FILE to a file holding a language code to pick a language,
 # BREATHER_WATER_DUE=1 to show the reminder to drink, BREATHER_VIDEO=1 for a
-# playing video, and BREATHER_PICTOGRAM_T (0 to 1) for the pictogram's moment.
+# playing video, BREATHER_PICTOGRAM_T (0 to 1) for the pictogram's moment, and
+# BREATHER_SETTINGS=1 to unfold the settings on the status card.
 #
 #   tests/preview-card.sh break band_lateral_raise out.png [note]
 #   tests/preview-card.sh status - out.png
@@ -90,6 +91,7 @@ ShellRoot {
     property bool popupOpen: false
     property bool statusRequested: false
     property real suppressedUntil: 0
+    property bool settingsOpen: "${BREATHER_SETTINGS:-}" === "1"
     property string lang: Commons.I18n.language
     property real previewT: Number("${BREATHER_PICTOGRAM_T:-1}")
     property var categoryGlyphs: ({ move: "󰖃", neck: "󰙌", snack: "󰿗", mobility: "󱅼", calm: "󱅻" })

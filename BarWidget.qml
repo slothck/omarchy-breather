@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import Quickshell
 import Quickshell.Hyprland
 import qs.Ui
@@ -9,6 +10,14 @@ import qs.Commons as Commons
 // pulses gently; at the next lull in your typing a card slides out of it with
 // one exercise. The card never takes the keyboard and never covers the screen.
 // Clicking the ring shows today's breaks and the settings.
+//
+// One Breather card at a time, and never beside another widget's panel: the
+// bar has one popout spot. A click on the ring opens or closes the status
+// card; while a break is due it brings the break card back, and from there
+// goes to the status card and back. Clicking outside the status card closes
+// it and leaves the break card. Another panel opening sends the break card
+// away for two minutes at least, and it waits until no panel is open; it never
+// closes a panel you are using.
 BarWidget {
   id: root
   moduleName: "ck2nb.breather"
@@ -46,6 +55,9 @@ BarWidget {
   onPopupOpenChanged: if (popupOpen && hasService && service.watchOn) service.refreshPhones()
   property real suppressedUntil: 0
   property string cardNote: ""
+  // The settings on the status card stay folded until asked for, and stay as
+  // you left them while the shell runs.
+  property bool settingsOpen: false
 
   readonly property string screenName: {
     var w = root.QsWindow.window
@@ -54,8 +66,10 @@ BarWidget {
   readonly property bool onFocusedScreen: !Hyprland.focusedMonitor || Hyprland.focusedMonitor.name === screenName
   readonly property bool windDownActive: hasService && !!service.windDownOpen
   readonly property bool cardActive: hasService && (service.cardOpen || windDownActive)
+  // Another widget's panel holds the bar's popout spot.
+  readonly property bool otherPopoutOpen: !!bar && !!bar.activePopout && bar.activePopout !== root
   readonly property bool breakVisible: cardActive && onFocusedScreen && !underFullscreen
-    && !(bar && bar.sessionLocked) && service.nowMs >= suppressedUntil
+    && !(bar && bar.sessionLocked) && !otherPopoutOpen && service.nowMs >= suppressedUntil
   readonly property bool cardShown: popupOpen || breakVisible
   readonly property string view: !cardActive || statusRequested ? "status" : windDownActive ? "winddown" : "break"
   readonly property bool waitingForLull: hasService && service.due && !service.cardOpen
@@ -64,6 +78,14 @@ BarWidget {
   readonly property string currentId: hasService ? service.currentId : ""
   onCurrentIdChanged: cardNote = ""
   onCardActiveChanged: if (!cardActive) { statusRequested = false; suppressedUntil = 0 }
+  onOtherPopoutOpenChanged: if (otherPopoutOpen && cardActive) stepAside()
+  onViewChanged: scroller.contentY = 0
+
+  // Out of the way for two minutes at least; the card also waits until no
+  // other panel is open.
+  function stepAside() {
+    suppressedUntil = Math.max(suppressedUntil, Date.now() + 2 * 60000)
+  }
 
   function close() {
     if (popupOpen) {
@@ -71,7 +93,25 @@ BarWidget {
       statusRequested = false
     } else if (cardActive) {
       // Something else took the bar's popout spot: step aside for a while.
-      suppressedUntil = Date.now() + 2 * 60000
+      stepAside()
+    }
+  }
+
+  function ringPressed() {
+    if (!cardActive) {
+      popupOpen = !popupOpen
+    } else if (popupOpen) {
+      // Status card -> back to the break.
+      popupOpen = false
+      statusRequested = false
+      suppressedUntil = 0
+    } else if (breakVisible) {
+      statusRequested = true
+      popupOpen = true
+    } else {
+      // The break stepped aside: bring it back, in place of any other panel.
+      suppressedUntil = 0
+      if (otherPopoutOpen && bar) bar.requestPopout(root)
     }
   }
 
@@ -120,15 +160,9 @@ BarWidget {
     foreground: root.hasService && (root.service.due || root.service.cardOpen)
       ? Commons.Color.accent
       : (root.bar ? root.bar.barForeground : Commons.Color.foreground)
-    tooltipText: root.popupOpen ? "" : root.statusText
-    onPressed: function(mouseButton) {
-      if (root.cardActive) {
-        root.statusRequested = !root.statusRequested
-        root.popupOpen = root.statusRequested
-      } else {
-        root.popupOpen = !root.popupOpen
-      }
-    }
+    // No tooltip over an open card: it would cover the card's top.
+    tooltipText: root.cardShown ? "" : root.statusText
+    onPressed: function(mouseButton) { root.ringPressed() }
 
     // A slow breath while a due break waits for a lull in your typing.
     SequentialAnimation on opacity {
@@ -153,10 +187,24 @@ BarWidget {
     contentWidth: popup.fittedContentWidth(Style.space(360))
     contentHeight: popup.fittedContentHeight(card.implicitHeight)
 
-    CardContent {
-      id: card
-      width: parent.width
-      host: root
+    // A card taller than the screen (large text, a small or scaled screen)
+    // scrolls instead of losing its bottom.
+    Flickable {
+      id: scroller
+      anchors.fill: parent
+      clip: true
+      contentWidth: width
+      contentHeight: card.implicitHeight
+      interactive: contentHeight > height
+      boundsBehavior: Flickable.StopAtBounds
+      ScrollBar.vertical: ScrollBar { policy: scroller.interactive ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
+      WheelScroll { flickable: scroller }
+
+      CardContent {
+        id: card
+        width: scroller.width
+        host: root
+      }
     }
   }
 }

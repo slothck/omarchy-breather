@@ -27,6 +27,11 @@ keyboard and never covers the screen: **Done**, **In 10 min** or **Skip**.
   anything else the screen plays, until you are back at the keyboard.
 - A due card waits for a pause in your typing (or 5 minutes at most), and
   stays hidden under fullscreen windows and on the lock screen.
+- One card at a time, never beside another widget's panel. Opening another
+  panel sends the break card away for at least 2 minutes, and it comes back
+  only once no panel is open: it never closes one you are using. Clicking the
+  ring brings it back at once; clicking again shows the status card, and once
+  more returns to the break. A card taller than the screen scrolls.
 - **Focus for an hour** holds breaks back; a due break comes at the next lull
   afterwards.
 - Every second break is a change of position (sit, stand, walk). The others
@@ -98,8 +103,9 @@ rm -rf ~/.config/breather ~/.local/state/breather   # your settings and log
 
 ## Settings
 
-Click the ring for today's breaks, the place you are (home or office, each
-with its own equipment), the time between breaks, and the evening wind-down. Everything else lives in
+Click the ring for today's breaks, then open **Settings** for the place you
+are (home or office, each with its own equipment), the time between breaks,
+and the evening wind-down. Everything else lives in
 `~/.config/breather/settings.json`:
 
 ```json
@@ -167,7 +173,8 @@ network.
    firewall, and pair them. [OmaConnect](https://github.com/jitendradara12/omaconnect)
    does all of this from the Omarchy bar.
 2. On the phone, let KDE Connect's notifications through to the watch.
-3. Click the ring, choose **KDE Connect** under **Watch**, and **Send a test**.
+3. Click the ring, open **Settings**, choose **KDE Connect** under **Watch**,
+   and **Send a test**.
 
 The message is the break's category and exercise, nothing else.
 
